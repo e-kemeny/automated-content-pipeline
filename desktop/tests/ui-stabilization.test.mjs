@@ -49,3 +49,10 @@ test('screen visibility, Unicode labels and bounded layout regression guards', (
  assert.match(app, /ProcessingStudio visible=\{screen==='studio'\}/)
  assert.match(studio, /processing-status.*aria-live="polite"/)
 })
+
+test('text selection is restricted to controls, not user content', () => {
+ const css=read('../src/styles.css')
+ assert.match(css, /button, select, \.processing-bar label, \.navigation-rail, \.wordmark, \.preview-label \{\s*-webkit-user-select:none; user-select:none;/)
+ assert.doesNotMatch(css, /(?:body|#root|\*)\s*\{[^}]*user-select:none/)
+ assert.match(css, /\.runtime-tooltip \{[^}]*user-select:text/)
+})

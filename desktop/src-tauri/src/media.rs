@@ -227,6 +227,12 @@ pub async fn select_output_workspace(app: tauri::AppHandle) -> Result<Option<Str
     .await
     .map_err(|e| error("picker_failed", e))?
 }
+pub fn processing_workspace(output: &Path, job_id: &str) -> PathBuf {
+    // Keep protocol/job IDs unchanged; only new processing folder names differ.
+    let unique_id = job_id.strip_prefix("diagnostic-").unwrap_or(job_id);
+    output.join(format!("content-pipeline-processing-{unique_id}"))
+}
+
 pub fn configuration(selection: &Selection, mode: &str, id: &str) -> Result<Config, WorkerError> {
     if !["shorts", "longform", "both"].contains(&mode) {
         return Err(error("invalid_mode", "Unsupported export mode"));
@@ -243,7 +249,7 @@ pub fn configuration(selection: &Selection, mode: &str, id: &str) -> Result<Conf
             .ok_or_else(|| error("missing_output", "Select an output folder"))?,
     );
     safe_path(&output, true)?;
-    let workspace = output.join(format!("content-pipeline-{id}"));
+    let workspace = processing_workspace(&output, id);
     if workspace.exists() {
         return Err(error("workspace_exists", "Job workspace already exists"));
     }
@@ -258,6 +264,13 @@ pub fn configuration(selection: &Selection, mode: &str, id: &str) -> Result<Conf
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn processing_folder_preserves_unique_id_without_diagnostic_prefix() {
+        let base = Path::new("outputs");
+        assert_eq!(processing_workspace(base, "diagnostic-123-4"), base.join("content-pipeline-processing-123-4"));
+        assert_ne!(processing_workspace(base, "diagnostic-123-4"), processing_workspace(base, "diagnostic-123-5"));
+        assert_eq!(processing_workspace(base, "preflight"), base.join("content-pipeline-processing-preflight"));
+    }
     #[test]
     fn rejects_missing_selection_and_invalid_mode() {
         assert!(configuration(&Selection::default(), "both", "test").is_err());

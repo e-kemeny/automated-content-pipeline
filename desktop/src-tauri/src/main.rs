@@ -25,6 +25,18 @@ fn main() {
             media::select_output_workspace,
             media::get_media_selection
         ])
+        // Opt-in read-only measurements for native/DPI investigations; no resize corrections.
+        .on_window_event(|window, event| {
+            if cfg!(debug_assertions)
+                && std::env::var_os("CONTENT_PIPELINE_WINDOW_DIAGNOSTICS").is_some()
+                && matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } | tauri::WindowEvent::Focused(true))
+            {
+                let view = window.get_webview_window(window.label());
+                eprintln!("WINDOW_BOUNDS event={event:?} outer={:?} client={:?} scale={:?} webview={:?}",
+                    window.outer_size(), window.inner_size(), window.scale_factor(),
+                    view.map(|v| v.as_ref().bounds()));
+            }
+        })
         .build(tauri::generate_context!())
         .expect("failed to build Content Pipeline")
         .run(|app, event| {

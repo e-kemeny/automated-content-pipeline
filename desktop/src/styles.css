@@ -217,3 +217,9 @@ dl { margin:20px 0; } dl div { display:flex; justify-content:space-between; gap:
 .source-content h2 { overflow-wrap:anywhere; }
 .processing-bar { position:sticky; top:0; z-index:5; background:var(--base); }
 .processing-bar progress { flex-shrink:0; }
+
+/* Controls are not content. Paths, names, metadata, errors and results remain selectable. */
+button, select, .processing-bar label, .navigation-rail, .wordmark, .preview-label {
+ -webkit-user-select:none; user-select:none;
+}
+.runtime-tooltip { -webkit-user-select:text; user-select:text; pointer-events:auto; }

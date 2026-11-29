@@ -579,8 +579,8 @@ pub fn start_processing_job(
     let mut config = crate::media::configuration(&selected, &mode, "preflight")?;
     let reserved = supervisor.reserve()?;
     let id = reserved.job_id.unwrap();
-    config.workspace = std::path::Path::new(selected.output.as_ref().unwrap())
-        .join(format!("content-pipeline-{id}"))
+    config.workspace = crate::media::processing_workspace(
+        std::path::Path::new(selected.output.as_ref().unwrap()), &id)
         .to_string_lossy()
         .into();
     let snapshot = {

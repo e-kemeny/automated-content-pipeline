@@ -48,7 +48,7 @@ export function runtimePresentation(status: RuntimeStatus) {
   case 'checking': return { label: 'Checking runtime', detail: `Checking the desktop connection. ${scope}` }
   case 'browser': return { label: 'Browser preview', detail: `Running outside Tauri. ${scope}` }
   case 'unavailable': return { label: 'Runtime unavailable', detail: `${status.error}. ${scope}` }
-  case 'ready': return { label: 'Desktop ready', detail: `Version ${status.info.applicationVersion} Ãƒâ€šÃ‚· ${status.info.operatingSystem} Ãƒâ€šÃ‚· ${status.info.cpuArchitecture}. Native runtime available. ${scope}` }
+  case 'ready': return { label: 'Desktop ready', detail: `Version ${status.info.applicationVersion} \u00b7 ${status.info.operatingSystem} \u00b7 ${status.info.cpuArchitecture}. Native runtime available. ${scope}` }
  }
 }
 
@@ -107,10 +107,10 @@ export function checkWorkerOnce(): Promise<WorkerStatus> {
 
 export function desktopPresentation(native: RuntimeStatus, worker: WorkerStatus) {
  if (native.kind !== 'ready') return runtimePresentation(native)
- const nativeDetail = `Version ${native.info.applicationVersion} Ãƒâ€šÃ‚· ${native.info.operatingSystem} Ãƒâ€šÃ‚· ${native.info.cpuArchitecture}.`
- const scope = 'Health check only; processing dependencies are validated when you select and process a video.'
+ const nativeDetail = `Version ${native.info.applicationVersion} \u00b7 ${native.info.operatingSystem} \u00b7 ${native.info.cpuArchitecture}.`
+ const scope = 'Worker availability does not guarantee video processing dependencies are installed.'
  if (worker.kind === 'available') {
-  return { label: 'Python worker available', detail: `${nativeDetail} Python ${worker.info.pythonVersion} Ãƒâ€šÃ‚· ${worker.info.operatingSystem} Ãƒâ€šÃ‚· ${worker.info.cpuArchitecture} Ãƒâ€šÃ‚· protocol ${worker.info.workerProtocolVersion}. Health check only. ${scope}` }
+  return { label: 'Python worker available', detail: `${nativeDetail} Python ${worker.info.pythonVersion} \u00b7 ${worker.info.operatingSystem} \u00b7 ${worker.info.cpuArchitecture} \u00b7 protocol ${worker.info.workerProtocolVersion}. ${scope}` }
  }
  if (worker.kind === 'unavailable') {
   return { label: 'Python worker unavailable', detail: `${nativeDetail} Native desktop ready. ${worker.error}. ${scope}` }
