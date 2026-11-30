@@ -223,3 +223,39 @@ button, select, .processing-bar label, .navigation-rail, .wordmark, .preview-lab
  -webkit-user-select:none; user-select:none;
 }
 .runtime-tooltip { -webkit-user-select:text; user-select:text; pointer-events:auto; }
+
+/* Animated indeterminate processing indicator. */
+.processing-bar progress:indeterminate {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 120px;
+    height: 5px;
+    border: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--line);
+}
+
+.processing-bar progress:indeterminate::-webkit-progress-bar {
+    border-radius: 4px;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        #F2A65A 35%,
+        #F2A65A 65%,
+        transparent 100%
+    ) -60px 0 / 60px 100% no-repeat var(--line);
+    animation: processing-sweep 1.6s linear infinite;
+}
+
+@keyframes processing-sweep {
+    from { background-position: -60px 0; }
+    to { background-position: 120px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .processing-bar progress:indeterminate::-webkit-progress-bar {
+        animation: none;
+        background-position: center;
+    }
+}
