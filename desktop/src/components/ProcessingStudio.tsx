@@ -1,3 +1,4 @@
+import { getPlayableArtifacts } from '../review'
 import { formatDuration, formatBytes } from '../mediaFormatting'
 import { useEffect, useState } from 'react'
 import { Studio } from './Workspaces'
@@ -34,6 +35,7 @@ export function ProcessingStudio({visible}:{visible:boolean}) {
   finally{setPending(false)}
  }
  const artifacts=job?.state==='Completed'?job.processing?.artifacts??[]:[]
+ const playableArtifacts=getPlayableArtifacts(job)
  return <div hidden={!visible} className="processing-studio">
   <div className="processing-bar" aria-label="Video processing" data-state={job?.state}>
    <label>Export mode <select value={mode} onChange={e=>setMode(e.target.value as ExportMode)} disabled={active||pending}><option value="shorts">Shorts</option><option value="longform">Long-form</option><option value="both">Both</option></select></label>
@@ -45,7 +47,7 @@ export function ProcessingStudio({visible}:{visible:boolean}) {
   {selection.output&&<p className="processing-path" title={selection.output}>Output location: {selection.output}</p>}
   {(error||job?.error)&&<p role="alert" className="file-error">{error||job?.error?.message}</p>}
   {job?.processing&&<p className="processing-path">Job workspace: {job.processing.workspace}{job.state==='Cancelled'||job.state==='Failed'?' · Incomplete; not published as completed outputs':''}</p>}
-  {artifacts.length>0&&<details className="processing-results"><summary>{artifacts.filter(a=>a.kind==='shorts'||a.kind==='longform').length} videos ready</summary><ul>{artifacts.map(a=><li key={a.path}><span>{a.kind}{a.duration_seconds!==null?` · ${formatDuration(a.duration_seconds)}`:''}</span><code>{a.path}</code></li>)}</ul></details>}
+  {artifacts.length>0&&<details className="processing-results"><summary>{playableArtifacts.length} videos ready</summary><ul>{artifacts.map(a=><li key={a.path}><span>{a.kind}{a.duration_seconds!==null?` · ${formatDuration(a.duration_seconds)}`:''}</span><code>{a.path}</code></li>)}</ul></details>}
   <Studio selected={null} onSelect={()=>{}} sourceControls={<>
    <div className="source-content"><h2>{selection.source?.name??'No video selected'}</h2>
     <button className="primary-button" disabled={active||pending} onClick={()=>void choose(true)}>{pending?'Please wait…':selection.source?'Change video':'Import video'}</button>
