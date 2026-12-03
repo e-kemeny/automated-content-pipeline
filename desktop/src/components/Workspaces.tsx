@@ -1,3 +1,5 @@
+import type { PlayableArtifact } from '../review'
+import { formatDuration } from '../mediaFormatting'
 import { useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { Icon } from './Icons'
@@ -36,11 +38,14 @@ export function Studio({ selected, onSelect, sourceControls }: { sourceControls?
  </div>
 }
 
-export function Review() {
+export function Review({artifacts=[],selected=null,onSelect=()=>{}}:{artifacts?:PlayableArtifact[];selected?:PlayableArtifact|null;onSelect?:(path:string)=>void}) {
+ const filename=(path:string)=>path.split(/[\\/]/).pop()||path
+ const kind=(artifact:PlayableArtifact)=>artifact.kind==='shorts'?'Shorts':'Long-form'
+
  return <div className="review-layout">
-  <section className="candidate-panel"><div className="panel-heading"><span>Candidates</span><Icon name="film"/></div><div className="candidate-empty"><span className="empty-outline" aria-hidden="true"/><p>No clips yet</p></div></section>
-  <section className="viewer-panel" aria-label="Empty review viewer"><div className="panel-heading"><span>Clip viewer</span></div><div className="viewer-empty"><Icon name="review" width="38" height="38"/><h2>No clip selected</h2></div><div className="viewer-controls"><Icon name="film"/><span className="technical">Playback unavailable</span></div></section>
-  <section className="inspector-panel"><div className="panel-heading">Inspector</div><div className="inspector-content"><dl><div><dt>Source</dt><dd>Not selected</dd></div><div><dt>Boundaries</dt><dd>Unavailable</dd></div></dl><label htmlFor="rating">Human rating</label><select id="rating" disabled aria-describedby="review-locked"><option>No clip selected</option></select><label htmlFor="notes">Review notes</label><textarea id="notes" disabled placeholder="Select a clip first"/><p id="review-locked" className="sr-only">Review tools are not connected.</p></div></section>
+  <section className="candidate-panel"><div className="panel-heading"><span>Candidates</span><Icon name="film"/></div>{artifacts.length?<ul className="review-candidates">{artifacts.map(a=><li key={a.path}><button aria-pressed={selected?.path===a.path} onClick={()=>onSelect(a.path)}><span>{filename(a.path)}</span><small>{kind(a)} · {formatDuration(a.duration_seconds)}</small></button></li>)}</ul>:<div className="candidate-empty"><span className="empty-outline" aria-hidden="true"/><p>No clips yet</p></div>}</section>
+  <section className="viewer-panel" aria-label="Review selection"><div className="panel-heading"><span>Clip viewer</span></div><div className="viewer-empty"><Icon name="review" width="38" height="38"/><h2>{selected?filename(selected.path):'No clip selected'}</h2>{selected&&<p>{kind(selected)} · {formatDuration(selected.duration_seconds)}</p>}</div><div className="viewer-controls"><button disabled aria-label="Play selected video">Play</button><span className="technical">Playback unavailable</span></div></section>
+  <section className="inspector-panel"><div className="panel-heading">Inspector</div><div className="inspector-content"><dl><div><dt>File</dt><dd>{selected?filename(selected.path):'Not selected'}</dd></div><div><dt>Type</dt><dd>{selected?kind(selected):'Unavailable'}</dd></div><div><dt>Duration</dt><dd>{selected?formatDuration(selected.duration_seconds):'Unavailable'}</dd></div></dl>{selected&&<p className="review-path">{selected.path}</p>}<label htmlFor="rating">Human rating</label><select id="rating" disabled aria-describedby="review-locked"><option>Rating unavailable</option></select><label htmlFor="notes">Review notes</label><textarea id="notes" disabled placeholder="Notes unavailable"/><p id="review-locked" className="sr-only">Review tools are not connected.</p></div></section>
   <section className="review-timeline"><div className="panel-heading"><span>Timeline</span></div><div className="timeline-empty"><span/><p>No timing data</p></div></section>
  </div>
 }

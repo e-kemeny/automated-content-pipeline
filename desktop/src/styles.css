@@ -259,3 +259,11 @@ button, select, .processing-bar label, .navigation-rail, .wordmark, .preview-lab
         background-position: center;
     }
 }
+
+.review-candidates { list-style:none; padding:10px; margin:0; }
+.review-candidates button { width:100%; text-align:left; padding:12px 8px; border:1px solid transparent; border-radius:6px; color:var(--text); }
+.review-candidates button[aria-pressed=true] { border-color:var(--warm-line); background:var(--warm-wash); color:var(--warm); }
+.review-candidates span,.review-candidates small { display:block; overflow-wrap:anywhere; }
+.review-candidates small { margin-top:6px; color:var(--muted); }
+.viewer-empty h2,.review-path,.inspector-content dd { overflow-wrap:anywhere; min-width:0; }
+.viewer-controls button:disabled { color:var(--muted); cursor:not-allowed; }

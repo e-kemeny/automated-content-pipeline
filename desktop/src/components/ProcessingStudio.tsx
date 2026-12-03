@@ -2,25 +2,24 @@ import { getPlayableArtifacts } from '../review'
 import { formatDuration, formatBytes } from '../mediaFormatting'
 import { useEffect, useState } from 'react'
 import { Studio } from './Workspaces'
-import { mediaCommand, startProcessing } from '../processing'
+import { mediaCommand } from '../processing'
 import type { ExportMode, MediaSelection } from '../processing'
-import { cancelDiagnosticJob, getDiagnosticJob, jobActive, newerJobState, watchDiagnosticJob } from '../runtime'
-import type { JobSnapshot } from '../runtime'
+import { jobActive } from '../runtime'
+import type { ApplicationJob } from '../applicationJob'
 function errorText(e:unknown) { return e && typeof e==='object' && 'message' in e ? String(e.message) : String(e) }
-export function ProcessingStudio({visible}:{visible:boolean}) {
+export function ProcessingStudio({visible, controller}:{visible:boolean; controller:ApplicationJob}) {
+ const {job,run:runJob}=controller
  const [selection,setSelection]=useState<MediaSelection>({source:null,output:null})
  const [mode,setMode]=useState<ExportMode>('both')
- const [job,setJob]=useState<JobSnapshot|null>(null)
- const [pending,setPending]=useState(false)
+ const [choosing,setPending]=useState(false)
+ const pending=choosing||controller.pending
  const [error,setError]=useState('')
  useEffect(()=>{
-  let active=true; let stop:(()=>void)|undefined
-  const update=(s:JobSnapshot)=>{if(active)setJob(old=>newerJobState(old,s))}
+  let active=true
   const fail=(e:unknown)=>{if(active)setError(errorText(e))}
-  void watchDiagnosticJob(update,fail).then(clean=>{if(active)stop=clean;else clean()}).catch(fail)
-  const reconcile=()=>{void mediaCommand('get_media_selection').then(s=>{if(active&&s)setSelection(s)}).catch(fail);void getDiagnosticJob().then(s=>{if(s)update(s)}).catch(fail)}
+  const reconcile=()=>{void mediaCommand('get_media_selection').then(s=>{if(active&&s)setSelection(s)}).catch(fail)}
   reconcile();window.addEventListener('focus',reconcile)
-  return()=>{active=false;stop?.();window.removeEventListener('focus',reconcile)}
+  return()=>{active=false;window.removeEventListener('focus',reconcile)}
  },[])
  const active=job?jobActive(job.state):false
  async function choose(source:boolean) {
@@ -28,12 +27,7 @@ export function ProcessingStudio({visible}:{visible:boolean}) {
   try {const s=await mediaCommand(source?'select_source_video':'select_output_workspace');if(s)setSelection(old=>source?{...old,source:s.source}:{...old,output:s.output})}
   catch(e){setError(errorText(e))}finally{setPending(false)}
  }
- async function run(cancel=false) {
-  setPending(true);setError('')
-  try{const s=cancel&&job?.jobId?await cancelDiagnosticJob(job.jobId):await startProcessing(mode);if(s)setJob(old=>newerJobState(old,s))}
-  catch(e){setError(errorText(e));try{const s=await getDiagnosticJob();if(s)setJob(old=>newerJobState(old,s))}catch{/* retain failure */}}
-  finally{setPending(false)}
- }
+ async function run(cancel=false) { setError(''); await runJob(cancel?'cancel':'processing',mode) }
  const artifacts=job?.state==='Completed'?job.processing?.artifacts??[]:[]
  const playableArtifacts=getPlayableArtifacts(job)
  return <div hidden={!visible} className="processing-studio">
@@ -45,7 +39,7 @@ export function ProcessingStudio({visible}:{visible:boolean}) {
    <div className="processing-status" role="status" aria-live="polite" aria-atomic="true">{job?.state==='Idle'?'Ready to configure':job?.stage??'Connecting'}{active&&<progress aria-label="Processing in progress"/>}</div>
   </div>
   {selection.output&&<p className="processing-path" title={selection.output}>Output location: {selection.output}</p>}
-  {(error||job?.error)&&<p role="alert" className="file-error">{error||job?.error?.message}</p>}
+  {(error||controller.error||job?.error)&&<p role="alert" className="file-error">{error||controller.error||job?.error?.message}</p>}
   {job?.processing&&<p className="processing-path">Job workspace: {job.processing.workspace}{job.state==='Cancelled'||job.state==='Failed'?' · Incomplete; not published as completed outputs':''}</p>}
   {artifacts.length>0&&<details className="processing-results"><summary>{playableArtifacts.length} videos ready</summary><ul>{artifacts.map(a=><li key={a.path}><span>{a.kind}{a.duration_seconds!==null?` · ${formatDuration(a.duration_seconds)}`:''}</span><code>{a.path}</code></li>)}</ul></details>}
   <Studio selected={null} onSelect={()=>{}} sourceControls={<>
