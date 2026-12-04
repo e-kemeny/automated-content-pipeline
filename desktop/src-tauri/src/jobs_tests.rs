@@ -289,3 +289,26 @@ fn processing_cancel_reuses_containment_and_never_publishes_artifacts() {
     assert!(end.processing.unwrap().artifacts.is_empty());
     assert!(s.reserve().is_ok());
 }
+
+#[test]
+fn reserving_new_job_revokes_review_handles_and_old_references() {
+    let fixture = crate::review_media::tests::Fixture::new();
+    let supervisor = Supervisor::default();
+    supervisor.inner.lock().unwrap().snapshot = fixture.snapshot.clone();
+    let reference = crate::review_media::authorize(&supervisor, "job-1", 0).unwrap();
+    assert_eq!(
+        crate::review_media::tests::reference_status(&supervisor, &reference.url),
+        200
+    );
+    supervisor.reserve().unwrap();
+    assert_eq!(
+        crate::review_media::tests::reference_status(&supervisor, &reference.url),
+        403
+    );
+    assert!(crate::review_media::authorize(&supervisor, "job-1", 0).is_err());
+    // Revocation closes the pinned handle as well as removing access.
+    assert!(std::fs::OpenOptions::new()
+        .write(true)
+        .open(&fixture.snapshot.processing.as_ref().unwrap().artifacts[0].path)
+        .is_ok());
+}

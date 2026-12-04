@@ -3,6 +3,7 @@
 mod jobs;
 mod media;
 mod processing;
+mod review_media;
 mod runtime;
 mod worker;
 
@@ -14,8 +15,16 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(media::MediaSelection::default())
         .manage(Arc::new(jobs::Supervisor::default()))
+        .register_asynchronous_uri_scheme_protocol("review-media", |context, request, responder| {
+            let app = context.app_handle().clone();
+            let label = context.webview_label().to_owned();
+            tauri::async_runtime::spawn_blocking(move || {
+                review_media::handle(app, label, request, responder)
+            });
+        })
         .invoke_handler(tauri::generate_handler![
             runtime::get_runtime_info,
+            review_media::authorize_review_media,
             worker::check_python_worker,
             jobs::start_diagnostic_job,
             jobs::get_job_state,

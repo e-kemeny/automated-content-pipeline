@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-authorize-review-media"
+description = "Enables the authorize_review_media command without any pre-configured scope."
+commands.allow = ["authorize_review_media"]
+
+[[permission]]
+identifier = "deny-authorize-review-media"
+description = "Denies the authorize_review_media command without any pre-configured scope."
+commands.deny = ["authorize_review_media"]

@@ -56,6 +56,7 @@ struct Inner {
     pending_artifacts: Vec<crate::processing::Artifact>,
 }
 pub struct Supervisor {
+    pub(crate) media_access: Mutex<crate::review_media::Access>,
     inner: Mutex<Inner>,
     session: u128,
 }
@@ -87,6 +88,7 @@ impl Default for Supervisor {
                 generation: 0,
                 pending_artifacts: vec![],
             }),
+            media_access: Mutex::new(crate::review_media::Access::default()),
             session: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
@@ -95,6 +97,9 @@ impl Default for Supervisor {
     }
 }
 impl Supervisor {
+    pub(crate) fn with_snapshot<T>(&self, f: impl FnOnce(&Snapshot) -> T) -> T {
+        f(&self.inner.lock().unwrap().snapshot)
+    }
     pub fn snapshot(&self) -> Snapshot {
         self.inner.lock().unwrap().snapshot.clone()
     }
@@ -106,6 +111,7 @@ impl Supervisor {
         if inner.snapshot.state.active() {
             return Err(error("job_busy", "A diagnostic job is already active"));
         }
+        self.media_access.lock().unwrap().clear();
         inner.generation += 1;
         inner.pending_artifacts.clear();
         inner.snapshot = Snapshot {

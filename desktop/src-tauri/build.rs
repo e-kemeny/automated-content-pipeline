@@ -2,6 +2,7 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "get_runtime_info",
+            "authorize_review_media",
             "check_python_worker",
             "start_diagnostic_job",
             "get_job_state",

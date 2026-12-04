@@ -1,6 +1,6 @@
 # Milestone 08A - Interactive Video Review
 
-Status: 08A.2 state and artifact selection implemented; media access/playback still planned
+Status: 08A.3 secure Windows media transport implemented; production playback remains deferred
 Date: 2026-12-01
 Baseline: a6bd093
 
@@ -134,12 +134,8 @@ Do not automatically stage, commit or push changes.
 
 ## Open Decisions
 
-The exact native media transport remains subject to inspection
-of the Rust implementation and Tauri security capabilities.
-
-Playback compatibility must be verified in WebView2.
-
-The proposed architecture is not yet implemented or tested.
+The transport decision and verified Windows behavior are recorded in 08A.3 below.
+Production interactive playback remains future work for 08A.4.
 
 
 ## Milestone 08A.2 implementation and verification
@@ -190,3 +186,145 @@ long-form artifact, navigate Studio/Review/Exports and back, confirm selection a
 Studio details persist, then start/cancel a replacement job and confirm old Review
 results disappear. Playback must stay disabled. Persistence across app restarts,
 media playback and authorization remain out of scope.
+
+
+## Milestone 08A.3 - Secure native media access
+
+Implemented from `74b449e`, without modifying the shared application controller,
+Review UI, production Python pipeline or existing artifacts. No production player
+is enabled; the new bridge is reserved for 08A.4.
+
+### Transport and contract
+
+A restricted `review-media` custom protocol serves bounded MP4 byte ranges.
+Windows WebView2 addresses it as `http://review-media.localhost/<reference>`;
+this is Tauri interception, not a listening HTTP server. Native asynchronous
+handlers perform file work off the UI thread.
+
+[Tauri's asset protocol](https://tauri.app/security/asset-protocol/) offers scoped
+file serving, but would still require additional ownership, revocation and file
+identity enforcement for this application. The [custom protocol API](https://docs.rs/tauri/2.12.7/tauri/struct.Builder.html#method.register_asynchronous_uri_scheme_protocol)
+lets the supervisor check every request directly, without broadening asset scopes.
+
+`requestReviewMedia(jobId, artifactIndex)` invokes `authorize_review_media`.
+The index is in the original native artifact array, NOT the filtered playable
+array. No path, duration, hash or frontend snapshot is accepted as authority.
+The response contains `jobId`, `artifactIndex`, `url`, and `mimeType: video/mp4`.
+The typed bridge validates the response and returns null in browser preview;
+native failures remain failures. References carry a process-session/job ID and a
+monotonic grant number, not a filesystem path. They are not secret bearer tokens;
+access also requires the trusted local main webview and current authorization.
+
+### Authorization, identity and revocation
+
+- Only current Completed processing jobs with a complete validated artifact set
+  can issue media references. The existing artifact validator is reused. Shorts
+  and long-form MP4s are allowed; diagnostic, analysis, review CSV, incomplete,
+  cancelled, failed, unknown-index and stale-job requests are rejected.
+- Validate absolute paths, reject traversal, check all ancestors for symlinks and
+  Windows reparse points (including junctions/cloud placeholders), canonicalize
+  workspace/file paths and require containment. Recheck after opening and compare
+  the opened handle's Windows final path with the expected canonical path.
+- Open with FILE_SHARE_READ only, denying writes/deletion while held. Hash the
+  opened handle using SHA-256 and compare its size/digest with the supervisor's
+  artifact record. This also rejects same-size changed content. Hashing streams
+  through a 64 KiB buffer, once per authorization; never through JSON IPC.
+- Keep at most one pinned handle per authorized artifact. Reauthorizing an artifact
+  replaces its prior grant. Reserving any replacement job clears all grants and
+  closes their handles under the supervisor lock. This includes diagnostic jobs.
+  In-flight authorization rechecks revision before publishing a grant.
+- Each media response rechecks job ownership/revision, the complete artifact set,
+  canonical containment and the pinned handle path. Validation and dispatch share
+  the supervisor lock with job replacement. All responses specify `no-store`.
+  No already-buffered/decoded bytes can be recalled from WebView2: 08A.4 must pause,
+  clear src and reload the player when the job/selection changes.
+- Only the local `main` webview is accepted, verified using its actual URL. Debug
+  builds also accept the configured Vite origin. Present Origin headers must match
+  an allowed local origin. No remote capability is granted, no CORS wildcard is
+  added, and CSP adds only `media-src http://review-media.localhost` in dev/prod.
+
+### Byte ranges and resource behavior
+
+GET/HEAD are supported. Single closed, open-ended and suffix byte ranges produce
+206 responses with Content-Range; invalid/multiple ranges return 400 and
+unsatisfiable ranges return 416 with the total size. Body reads are capped at
+1 MiB, including open-ended or very large requests; a no-Range GET on a larger
+file returns the first partial chunk. HEAD has no body and describes the entire
+file when no range is provided. Unsupported methods return 405. Missing or revoked
+references fail closed; they never fall back to an arbitrary file-serving path.
+
+Authorization hashes an entire artifact before first access, which adds latency
+for large exports. It does not rehash on each range. Only the already-locked
+`sha2 0.11.1` package was added as a direct Rust dependency, plus the FileSystem
+feature on the existing windows-sys dependency; no packages/models were downloaded.
+
+### Verification (2026-12-04)
+
+Baseline: 50 frontend tests and 30 Rust tests passed. Final: 55 frontend tests
+and 42 Rust tests passed, with zero failures or skips. TypeScript, production
+frontend build, locked Cargo check, native debug build and whitespace checks
+passed. Final verification commands:
+
+```powershell
+npm --prefix desktop test
+npm --prefix desktop run build
+cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml
+cargo check --locked --manifest-path desktop/src-tauri/Cargo.toml
+npm --prefix desktop run tauri -- build --debug --no-bundle
+git diff --check
+```
+
+Tests cover completed Shorts/long-form, exclusions, arbitrary paths/indices,
+traversal and containment, missing and same-size modified files, Windows sharing
+locks, an actual temporary directory junction, main-origin checks, revocation
+through the actual supervisor reserve path, byte ranges and typed bridge/browser
+fallback. File tests use disposable bytes, not a claim of MP4 decoding. Frontend
+transport tests use mocks; existing Review playback remains disabled.
+
+A temporary React harness in the compiled native application consumed references
+through the real bridge and HTML video element, then was removed from source and
+build. Both-mode processing used the existing 80-second synthetic source
+`output/desktop_smoke_v07/source 空 格.mp4` in a new isolated workspace
+`content-pipeline-processing-1796403046093522000-1`. Actual WebView2 results:
+
+| Artifact | Loaded duration | Seek reached | readyState |
+|---|---:|---:|---:|
+| First Shorts clip | 10.005 s | 7.504 s | 4 |
+| Long-form | 80.000 s | 60.000 s | 4 |
+
+The paths contain spaces and Unicode. Metadata and seeking were verified, not
+full audio playback, A/V sync, every codec, or long-running playback. Production
+Review still has no video element or enabled transport controls. No full Python
+production suite was rerun because production Python code is unchanged.
+
+### Limitations and manual acceptance
+
+This implementation targets Windows/WebView2. Other operating systems explicitly
+reject secure-handle authorization and are not claimed supported. Cloud placeholder
+and reparse paths are deliberately rejected. Existing mapped writes, hostile
+same-user process injection/kernel access, network filesystem behavior, and every
+possible concurrent ancestor rename are not proven safe. Canonical/final-handle
+checks plus pinned handles and a verified digest reduce path races; they are not a
+replacement for OS isolation. A same-user attacker controlling the application or
+worker is outside this boundary. Revocation cannot erase bytes already delivered.
+Handles deny modifying/deleting authorized clips until reauthorization, replacement
+or app exit. A missing artifact anywhere in the completed set fails validation
+conservatively. Concurrent range reads are serialized with the supervisor state
+check; performance on very large libraries is unmeasured.
+
+Manual acceptance for this milestone: launch the native app; process a short
+source; confirm Studio progress, Review selection and navigation still work;
+confirm playback remains disabled and no temporary test panel remains. Media
+playback UI, immediate player teardown on revocation, audio/codec coverage and
+user-controlled seeking remain 08A.4 work. Security rejection tests can be rerun
+with the locked Rust command above.
+
+
+Files for review: new `src-tauri/src/review_media.rs`,
+`src-tauri/src/review_media_tests.rs`, `src/reviewMedia.ts`,
+`tests/reviewMedia.test.mjs`, and generated
+`src-tauri/permissions/autogenerated/authorize_review_media.toml`; updated
+`src-tauri/src/jobs.rs`, `src-tauri/src/jobs_tests.rs`, `src-tauri/src/main.rs`,
+`src-tauri/build.rs`, `src-tauri/capabilities/runtime.json`,
+`src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and
+this document. App, controller and Review components have no final diff.
