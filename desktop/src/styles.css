@@ -267,3 +267,19 @@ button, select, .processing-bar label, .navigation-rail, .wordmark, .preview-lab
 .review-candidates small { margin-top:6px; color:var(--muted); }
 .viewer-empty h2,.review-path,.inspector-content dd { overflow-wrap:anywhere; min-width:0; }
 .viewer-controls button:disabled { color:var(--muted); cursor:not-allowed; }
+
+/* Real playback: bounded letterboxing preserves portrait and landscape sources. */
+.review-video-stage { position:relative; height:clamp(220px,38vh,480px); min-height:220px; background:#000; display:grid; place-items:center; }
+.review-video-stage video { display:block; width:100%; height:100%; min-height:0; object-fit:contain; }
+.player-message { position:absolute; inset:0; margin:0; display:grid; place-items:center; padding:24px; text-align:center; background:var(--base); color:var(--muted); font-size:12px; }
+.playback-controls { flex-wrap:wrap; color:var(--text); }
+.playback-controls button { color:var(--warm); min-height:32px; }
+.volume-control { display:flex; align-items:center; gap:8px; font-size:11px; }
+.volume-control input { width:80px; }
+.playback-timeline { padding:20px; }
+.playback-timeline input { width:100%; }
+.playback-timeline .technical { display:flex; justify-content:space-between; margin-top:8px; }
+.playback-controls input,.playback-timeline input { accent-color:var(--warm); }
+.review-layout>.inspector-panel { grid-column:3; grid-row:1; }
+@media(max-width:1120px) { .review-layout>.inspector-panel { grid-column:1/-1; grid-row:3; } }
+@media(max-width:700px) { .review-layout>.inspector-panel { grid-column:auto; grid-row:auto; } }

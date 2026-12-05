@@ -22,9 +22,9 @@ test('media bridge preserves native rejection and rejects invalid indexes before
  await assert.rejects(requestReviewMedia('job-1',0,true,async()=>{throw Error('revoked')}),/revoked/)
  for (const i of [-1,NaN,Infinity,0.5]) await assert.rejects(requestReviewMedia('job-1',i,true,()=>{throw Error('must not invoke')}),/Invalid artifact/)
 })
-test('transport does not enable production playback or broad filesystem scopes',()=>{
+test('player uses authorization without broad filesystem scopes',()=>{
  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
- assert.match(read('../src/components/Workspaces.tsx'),/<button disabled aria-label="Play selected video">/)
+ assert.match(read('../src/reviewPlayback.ts'),/requestReviewMedia/)
  assert.doesNotMatch(read('../src/components/Workspaces.tsx'),/<video/)
  const config=JSON.parse(read('../src-tauri/tauri.conf.json'))
  assert.equal(config.app.security.assetProtocol,undefined)

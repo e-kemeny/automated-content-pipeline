@@ -1,6 +1,6 @@
 # Milestone 08A - Interactive Video Review
 
-Status: 08A.3 secure Windows media transport implemented; production playback remains deferred
+Status: 08A.4 interactive Review playback implemented; human audio acceptance pending
 Date: 2026-12-01
 Baseline: a6bd093
 
@@ -328,3 +328,93 @@ Files for review: new `src-tauri/src/review_media.rs`,
 `src-tauri/build.rs`, `src-tauri/capabilities/runtime.json`,
 `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and
 this document. App, controller and Review components have no final diff.
+
+
+## 08A.4 - Interactive playback (2026-12-05)
+
+Baseline: `f15adb2`, 55 frontend tests and 42 Rust tests. Existing work was
+preserved. Review now mounts `ReviewPlayback` for the selected completed artifact.
+`reviewPlayback.ts` maps selection back to the original native artifact index;
+the shared application controller remains the only job/selection owner.
+
+The player consumes only the existing authorized media URL. A shared authorization
+queue serializes requests across mounts because reauthorizing a file replaces its
+Rust grant. Disposed requests cannot attach their result; queued obsolete requests
+are skipped. Job/revision/artifact identity keys remount the player on replacement.
+Cleanup removes listeners, pauses playback, clears the video source and calls
+`load()`. Returning to Review preserves selection but starts paused at zero.
+Playback position and volume are session-local, not persisted history.
+
+Play/pause/replay, mute, volume and the seek timeline follow actual media events.
+Duration comes from the loaded video; invalid durations disable transport controls.
+No thumbnails, waveform or editing data are fabricated. `object-fit: contain`
+preserves portrait and landscape video in a bounded black viewer. Loading,
+authorization failures, media errors and browser-only access have explicit states.
+Ratings and notes remain disabled. No dependencies, Rust permissions, protocol
+implementation, processing algorithms or export policies changed.
+
+### Verification
+
+- Frontend: **66 passed, 0 failed, 0 skipped** (11 new playback tests).
+- Rust: **42 passed, 0 failed**; existing authorization, revocation, containment,
+  pinned-file and byte-range tests remain intact.
+- TypeScript, production frontend build and native debug executable build passed.
+- Playback unit tests use a mocked EventTarget video and authorization promises;
+  they cover stale responses, serialized rapid switching, disposal, browser mode,
+  invalid durations, media/play failures, seeking, volume and replay. Existing
+  controller tests cover replacement, cancellation and selection reconciliation.
+
+Actual compiled Windows/WebView2 testing used the production Review interface,
+not an injected harness. Two Both-mode jobs produced six real outputs each under
+`output/desktop_smoke_v07/content-pipeline-processing-1796491066666828800-1`
+and `...-2`. Inputs were isolated 80-second synthetic video/audio fixtures:
+`source 空 格.mp4` (320x180) and `portrait 空 tone.mp4` (180x320).
+The portrait fixture is under `output/desktop_smoke_v08a4/`.
+
+Observed in the native UI:
+
+- Landscape video rendered and advanced; the 10.005-second Short reached Replay
+  and restarted. Long-form loaded with an actual 80-second duration.
+- Pause/resume worked. Seeking long-form to 40 seconds and back to 10 seconds
+  updated both the displayed frame's timecode and playback time.
+- Volume changed to 0.4 and mute changed the control to Unmute. These verify UI
+  and media state, not perceived loudness.
+- Switching Shorts/long-form worked. Leaving Review during playback and returning
+  preserved the selected artifact, loaded at zero, and did not autoplay.
+- A replacement job cleared old candidates/selection while processing, then
+  published the new completed artifacts. The portrait Short rendered with correct
+  proportions and black side margins, without cropping.
+- A not-yet-authorized synthetic Short was temporarily renamed. Selecting it
+  produced a visible authorization error and disabled controls; the test file was
+  restored immediately. No production export was modified.
+- Space-containing and Unicode paths worked throughout.
+
+### Security and remaining acceptance
+
+The existing Windows-only restricted streaming and source validation guarantees
+remain unchanged. Clearing the HTML video releases its decoder/source; bounded
+Rust grants retain their pinned handles until reauthorization, job replacement or
+application exit, as in 08A.3. No new arbitrary path or broad filesystem access was
+introduced. Already-delivered bytes cannot be recalled by revocation.
+
+Audible output, perceived mute/volume changes, A/V synchronization, broad codec
+coverage and prolonged playback still require human testing. Native missing-file
+behavior was exercised; other invalid/replaced/inaccessible-media cases are covered
+by existing Rust and mocked frontend tests, not a claim of exhaustive native tests.
+Browser fallback is unit-tested; no fabricated browser job results were added.
+The full Python production suite was not rerun because Python is unchanged.
+
+Manual acceptance:
+
+1. Process a short source in Both mode; select a Short and long-form in Review.
+2. Confirm audible audio/A-V sync, play/pause/replay and forward/backward seeking.
+3. Confirm mute/unmute and volume, including after switching clips.
+4. Navigate away during playback: sound must stop. Return: selection remains,
+   playback is paused. Start another job: obsolete results disappear.
+5. Check portrait/landscape containment, keyboard controls and window resizing.
+
+Launch from the repository with `npm --prefix desktop run tauri -- dev`.
+Changed files: `src/reviewPlayback.ts`, `src/components/ReviewPlayback.tsx`,
+`src/App.tsx`, `src/components/Workspaces.tsx`, `src/styles.css`,
+`tests/reviewPlayback.test.mjs`, the two existing integration guard tests
+(`applicationJob.test.mjs`, `reviewMedia.test.mjs`), and this document.

@@ -68,11 +68,11 @@ test('focus reconciliation and disposal retain one connection; browser stays emp
  const c=createApplicationJob({watch:async()=>()=>{},get:async()=>null,start:async()=>null,diagnostic:async()=>null,cancel:async()=>null})
  await c.run('processing');assert.deepEqual(getPlayableArtifacts(c.getSnapshot().job),[])
 })
-test('Studio and diagnostic panel do not own subscriptions; Review cannot initiate media access',()=>{
+test('Studio and diagnostic panel do not own subscriptions; Review delegates to the authorized player',()=>{
  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8')
  for(const p of ['../src/components/ProcessingStudio.tsx','../src/components/DiagnosticJob.tsx'])assert.doesNotMatch(read(p),/watchDiagnosticJob|setJob|setSnapshot/)
  const review=read('../src/components/Workspaces.tsx')
  assert.match(review,/aria-pressed=\{selected\?\.path===a.path\}/)
- assert.match(review,/<button disabled aria-label="Play selected video">/)
+ assert.match(review,/<ReviewPlayback/)
  assert.doesNotMatch(review,/<video|convertFileSrc|asset:\/\//)
 })

@@ -30,7 +30,7 @@ export default function App() {
    <div className="workspace-heading"><h1>{screens.find(s=>s.id===screen)?.label}</h1></div>
    {isTauri() && <ProcessingStudio visible={screen==='studio'} controller={controller}/>}
    {import.meta.env.DEV && screen==='studio' && <details className="developer-tools"><summary>Developer diagnostics</summary><DiagnosticJob visible controller={controller}/></details>}
-   <div className="screen-transition" key={screen}>{screen==='studio'?(isTauri()?null:<Studio selected={file} onSelect={setFile}/>):screen==='review'?<Review artifacts={artifacts} selected={selected} onSelect={controller.select}/>:<Exports/>}</div>
+   <div className="screen-transition" key={screen}>{screen==='studio'?(isTauri()?null:<Studio selected={file} onSelect={setFile}/>):screen==='review'?<Review job={controller.job} artifacts={artifacts} selected={selected} onSelect={controller.select}/>:<Exports/>}</div>
 
   </main>
  </div>
