@@ -418,3 +418,27 @@ Changed files: `src/reviewPlayback.ts`, `src/components/ReviewPlayback.tsx`,
 `src/App.tsx`, `src/components/Workspaces.tsx`, `src/styles.css`,
 `tests/reviewPlayback.test.mjs`, the two existing integration guard tests
 (`applicationJob.test.mjs`, `reviewMedia.test.mjs`), and this document.
+
+
+### Keyboard accessibility follow-up (2026-12-06)
+
+User acceptance: 13/15 checks passed. Portrait playback remains **manually
+unverified**, not a reported defect; the prior synthetic observation does not
+replace user acceptance. Arrow keys scrolling the workspace was confirmed.
+
+The video surface now accepts Tab/click focus with an accessible shortcut label.
+One scoped handler supports Space (play/pause), left/right (minus/plus 5 seconds),
+up/down (plus/minus 10% volume), and M (mute). Seeking/volume reuse existing clamped
+controls. Only recognized shortcuts on the focused, ready viewer prevent default
+scrolling. Descendant controls, sliders, inputs, Tab, modified keys and composition
+are left alone. Held Space/M do not repeatedly toggle. No global listeners added.
+
+Automated regression covers shortcut actions, clamping, focus isolation, modifiers,
+repeat handling and unavailable/disposed media. Native keyboard acceptance remains
+manual: Tab or click the video surface, test shortcuts, then Tab to buttons and
+sliders and confirm their normal keyboard behavior. Rust/Python suites are not
+rerun for this frontend-only change.
+
+Follow-up verification: **69 frontend tests passed, 0 failed/skipped** (3 new).
+TypeScript validation, production frontend build and `git diff --check` passed.
+No native executable rebuild or native keyboard smoke test was performed.

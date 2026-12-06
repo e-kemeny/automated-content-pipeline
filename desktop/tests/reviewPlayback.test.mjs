@@ -85,3 +85,37 @@ test('navigation cleanup pauses clears src reloads and detaches events; return d
 test('browser fallback stays empty and controls cannot initiate playback',async()=>{
  const x=setup(async()=>null);await tick();assert.equal(x.state.phase,'browser');assert.equal(x.video.src,'');await x.player.toggle();assert.equal(x.video.plays,0);x.player.dispose()
 })
+
+function keyEvent(key,overrides={}) {
+ const viewer={};return {key,target:viewer,currentTarget:viewer,defaultPrevented:false,altKey:false,ctrlKey:false,metaKey:false,shiftKey:false,isComposing:false,repeat:false,preventDefault(){this.defaultPrevented=true},...overrides}
+}
+test('focused viewer shortcuts toggle playback and mute; repeated toggles do not oscillate',async()=>{
+ const x=setup();await tick();metadata(x)
+ const space=keyEvent(' ');x.player.keydown(space);assert.equal(space.defaultPrevented,true);assert.equal(x.video.paused,false)
+ x.player.keydown(keyEvent(' ',{repeat:true}));assert.equal(x.video.plays,1)
+ x.player.keydown(keyEvent(' '));assert.equal(x.video.paused,true)
+ x.player.keydown(keyEvent('m'));assert.equal(x.video.muted,true)
+ x.player.keydown(keyEvent('m',{repeat:true}));assert.equal(x.video.muted,true)
+ x.player.keydown(keyEvent('M'));assert.equal(x.video.muted,false);x.player.dispose()
+})
+test('arrow shortcuts seek five seconds and adjust volume ten percent with clamping',async()=>{
+ const x=setup();await tick();metadata(x);x.video.currentTime=7;x.video.volume=.5
+ x.player.keydown(keyEvent('ArrowLeft'));assert.equal(x.video.currentTime,2)
+ x.player.keydown(keyEvent('ArrowRight'));assert.equal(x.video.currentTime,7)
+ x.player.keydown(keyEvent('ArrowUp'));assert.equal(x.video.volume,.6)
+ x.player.keydown(keyEvent('ArrowDown'));assert.equal(x.video.volume,.5)
+ x.video.currentTime=14;x.player.keydown(keyEvent('ArrowRight'));assert.equal(x.video.currentTime,15)
+ x.video.currentTime=1;x.player.keydown(keyEvent('ArrowLeft'));assert.equal(x.video.currentTime,0)
+ x.video.volume=.95;x.player.keydown(keyEvent('ArrowUp'));assert.equal(x.video.volume,1)
+ x.video.volume=.05;x.player.keydown(keyEvent('ArrowDown'));assert.equal(x.video.volume,0);x.player.dispose()
+})
+test('shortcuts preserve descendant controls, navigation, modifiers and unavailable media',async()=>{
+ const x=setup();const loading=keyEvent(' ');x.player.keydown(loading);assert.equal(loading.defaultPrevented,false)
+ await tick();metadata(x)
+ for(const overrides of [{key:'Tab'},{key:'Enter'},{key:'x'},{target:{}},{ctrlKey:true},{altKey:true},{metaKey:true},{shiftKey:true},{isComposing:true}]){
+  const event=keyEvent('ArrowRight',overrides);x.player.keydown(event);assert.equal(event.defaultPrevented,false);assert.equal(x.video.currentTime,0)
+ }
+ const handled=keyEvent('ArrowRight',{defaultPrevented:true});x.player.keydown(handled);assert.equal(x.video.currentTime,0)
+ x.video.duration=NaN;const invalid=keyEvent('ArrowRight');x.player.keydown(invalid);assert.equal(invalid.defaultPrevented,false)
+ x.player.dispose();const disposed=keyEvent(' ');x.player.keydown(disposed);assert.equal(disposed.defaultPrevented,false)
+})

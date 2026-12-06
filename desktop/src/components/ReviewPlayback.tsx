@@ -15,7 +15,10 @@ export function ReviewPlayback({target,label,hasArtifacts}:{target:PlaybackTarge
  return <>
   <section className="viewer-panel" aria-label="Review video player">
    <div className="panel-heading"><span>Clip viewer</span></div>
-   <div className="review-video-stage">
+   <div className="review-video-stage" tabIndex={0} role="group"
+    aria-label="Video viewer. Space to play or pause; left and right to seek five seconds; up and down to adjust volume; M to mute."
+    aria-keyshortcuts="Space ArrowLeft ArrowRight ArrowUp ArrowDown M"
+    onClick={e=>e.currentTarget.focus()} onKeyDown={e=>controls.current?.keydown({...e, isComposing:e.nativeEvent.isComposing, preventDefault:()=>e.preventDefault()})}>
     {target&&<video ref={video} preload="metadata" playsInline aria-label={label} />}
     {status&&<p className="player-message" role={state.phase==='error'?'alert':'status'}>{status}</p>}
    </div>

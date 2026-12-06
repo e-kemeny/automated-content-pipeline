@@ -43,7 +43,7 @@ export function attachPlayback(video:HTMLVideoElement,target:PlaybackTarget,upda
   if(!ref){publish({phase:'browser',message:'Video playback requires the desktop application.'});return}
   publish({phase:'loading'});video.src=ref.url;video.load()
  }).catch(e=>{if(live)fail(`Cannot open video. ${e && typeof e==='object' && 'message' in e?String(e.message):'Native media authorization failed.'}`)})
- return {
+ const controls = {
   toggle:async()=>{
    if(!live||state.phase!=='ready')return
    if(!video.paused){video.pause();return}
@@ -53,6 +53,21 @@ export function attachPlayback(video:HTMLVideoElement,target:PlaybackTarget,upda
   seek:(time:number)=>{if(live&&state.phase==='ready'&&Number.isFinite(time)&&validDuration(video.duration))video.currentTime=boundedTime(time,video.duration)},
   volume:(value:number)=>{if(live&&Number.isFinite(value)){video.volume=Math.max(0,Math.min(1,value));if(value>0)video.muted=false}},
   mute:()=>{if(live)video.muted=!video.muted},
+  keydown:(event:Pick<KeyboardEvent,'key'|'target'|'currentTarget'|'defaultPrevented'|'altKey'|'ctrlKey'|'metaKey'|'shiftKey'|'isComposing'|'repeat'|'preventDefault'>)=>{
+   // Only the focused viewer owns shortcuts, never a descendant control.
+   if(!live||state.phase!=='ready'||!validDuration(video.duration)||event.target!==event.currentTarget||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return
+   const key=event.key.toLowerCase()
+   if(![' ','arrowleft','arrowright','arrowup','arrowdown','m'].includes(key))return
+   event.preventDefault()
+   // Holding a toggle key must not repeatedly toggle playback or mute.
+   if(event.repeat&&(key===' '||key==='m'))return
+   if(key===' ')void controls.toggle()
+   else if(key==='m')controls.mute()
+   else if(key==='arrowleft')controls.seek(video.currentTime-5)
+   else if(key==='arrowright')controls.seek(video.currentTime+5)
+   else controls.volume(video.volume+(key==='arrowup'?.1:-.1))
+  },
   dispose:()=>{live=false;for(const [event,fn] of Object.entries(listeners))video.removeEventListener(event,fn);video.pause();video.removeAttribute('src');video.load()},
  }
+ return controls
 }
