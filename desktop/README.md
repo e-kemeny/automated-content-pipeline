@@ -115,6 +115,23 @@ allowed for existing frontend rendering. Native file-drop interception is off;
 the existing browser file picker remains metadata-only. WebView2 may create its
 own local application profile; the app does not access production artifacts.
 
+## Review Playback Controls
+
+The Review workspace supports native playback of generated Shorts and long-form videos, including seeking, volume adjustment, and keyboard shortcuts.
+
+Click or Tab into the video viewer to activate the following shortcuts:
+
+| Key | Action |
+| --- | --- |
+| Space | Play / pause |
+| Left Arrow | Rewind 5 seconds |
+| Right Arrow | Advance 5 seconds |
+| Up Arrow | Increase volume by 10% |
+| Down Arrow | Decrease volume by 10% |
+| M | Mute / unmute |
+
+Shortcuts are scoped to the focused viewer and preserve normal workspace navigation. Leaving Review stops playback while preserving the selected clip.
+
 ### Native manual review
 
 Check Studio, Review and Exports, keyboard focus and skip navigation, Motion
