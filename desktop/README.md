@@ -187,3 +187,7 @@ not process media. Python, FFmpeg and FFprobe must already be available.
 Run `npm run tauri -- dev` from `desktop/`. See
 [video-processing-v1.md](docs/video-processing-v1.md) for workspace safety,
 protocol, verification results and current deployment limitations.
+
+## Playback Verification
+
+Manual testing confirmed synchronized audio and video, seeking, volume controls, keyboard shortcuts, and playback cleanup when leaving Review. Portrait playback remains pending manual verification.
