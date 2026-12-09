@@ -191,3 +191,9 @@ protocol, verification results and current deployment limitations.
 ## Playback Verification
 
 Manual testing confirmed synchronized audio and video, seeking, volume controls, keyboard shortcuts, and playback cleanup when leaving Review. Portrait playback remains pending manual verification.
+
+## Upcoming Development
+
+- Integrate the Export Library with generated video artifacts.
+- Package a standalone Windows installer with the required runtime dependencies.
+- Develop adaptive multimodal highlight detection beyond the audio-only baseline.
