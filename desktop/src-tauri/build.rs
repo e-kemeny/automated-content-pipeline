@@ -3,6 +3,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "get_runtime_info",
             "authorize_review_media",
+            "export_file_action",
             "check_python_worker",
             "start_diagnostic_job",
             "get_job_state",

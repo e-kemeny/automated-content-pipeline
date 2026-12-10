@@ -1,7 +1,7 @@
-# Content Pipeline desktop - Milestone 05
+# Content Pipeline desktop
 
 A React/TypeScript/Vite/Tailwind presentation layer inside a Tauri 2 window with a
-read-only Python worker health check. No video processing, social API or authentication integration.
+controlled Python worker for video processing, native Review playback and a current-job Export Library. No social API or authentication integration.
 
 ## Run
 
@@ -21,7 +21,7 @@ The existing Python CLI is unchanged. No global packages are required.
 ## Visual direction — 02C
 
 Orange (#F2A65A) is the primary interactive and decorative accent. Green (#39FF88)
-is reserved as `--color-success` for genuine future success states; none are shown.
+is reserved as `--color-success` for genuine completion states.
 Near-black surfaces and warm-white text retain the portfolio palette. Brand.tsx
 centralizes the temporary Content Pipeline name and a monochrome cut-frame SVG with
 one orange diagonal cut. The icon uses a 32-unit viewBox and scales to 24px.
@@ -194,6 +194,12 @@ Manual testing confirmed synchronized audio and video, seeking, volume controls,
 
 ## Upcoming Development
 
-- Integrate the Export Library with generated video artifacts.
 - Package a standalone Windows installer with the required runtime dependencies.
 - Develop adaptive multimodal highlight detection beyond the audio-only baseline.
+
+## Export Library (08B)
+
+Exports lists completed current-job videos with All/Shorts/Long-form filters, actual
+metadata, Review navigation, and validated Windows Open/Reveal actions. No
+cross-session history or file deletion. See [Export Library](docs/export-library-v08b.md)
+for security boundaries and verification.

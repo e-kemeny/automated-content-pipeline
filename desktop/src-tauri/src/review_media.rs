@@ -255,6 +255,23 @@ pub(crate) fn authorize(
             .insert(current, index, path, file, a.size_bytes))
     })
 }
+// Reuse review authorization without issuing or replacing a streaming grant.
+// Keep the file pinned and the job lock held through the OS dispatch.
+pub(crate) fn with_verified_artifact<T>(
+    supervisor: &Supervisor, job: &str, index: usize,
+    action: impl FnOnce(&Path) -> Result<T, WorkerError>,
+) -> Result<T, WorkerError> {
+    let snapshot = supervisor.snapshot();
+    let a = artifact(&snapshot, job, index)?;
+    let (path, file) = open_verified(&snapshot, a)?;
+    supervisor.with_snapshot(|current| {
+        artifact(current, job, index)?;
+        if current.revision != snapshot.revision || canonical(current, a)? != path || handle_path(&file)? != path {
+            return Err(denied("Job or artifact changed before file action"));
+        }
+        action(&path)
+    })
+}
 // Single byte ranges only. Malformed/multiple ranges are rejected, never interpreted as paths.
 fn range(value: Option<&str>, size: u64) -> Result<(u64, u64, bool), StatusCode> {
     if size == 0 {

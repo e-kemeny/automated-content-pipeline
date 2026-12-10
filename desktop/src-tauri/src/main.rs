@@ -4,6 +4,7 @@ mod jobs;
 mod media;
 mod processing;
 mod review_media;
+mod export_actions;
 mod runtime;
 mod worker;
 
@@ -25,6 +26,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             runtime::get_runtime_info,
             review_media::authorize_review_media,
+            export_actions::export_file_action,
             worker::check_python_worker,
             jobs::start_diagnostic_job,
             jobs::get_job_state,

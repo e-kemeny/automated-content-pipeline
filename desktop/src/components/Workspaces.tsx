@@ -52,10 +52,3 @@ export function Review({artifacts=[],selected=null,onSelect=()=>{},job=null}:{jo
   <section className="inspector-panel"><div className="panel-heading">Inspector</div><div className="inspector-content"><dl><div><dt>File</dt><dd>{selected?filename(selected.path):'Not selected'}</dd></div><div><dt>Type</dt><dd>{selected?kind(selected):'Unavailable'}</dd></div><div><dt>Duration</dt><dd>{selected?formatDuration(selected.duration_seconds):'Unavailable'}</dd></div></dl>{selected&&<p className="review-path">{selected.path}</p>}<label htmlFor="rating">Human rating</label><select id="rating" disabled aria-describedby="review-locked"><option>Rating unavailable</option></select><label htmlFor="notes">Review notes</label><textarea id="notes" disabled placeholder="Notes unavailable"/><p id="review-locked" className="sr-only">Review tools are not connected.</p></div></section>
  </div>
 }
-
-export function Exports() {
- return <div className="exports-layout">
-  <section className="delivery-panel"><h2>Formats</h2><div className="format-art" aria-hidden="true"><div className="landscape-frame"><span/></div><div className="portrait-frame"><span/></div></div><div className="format-labels"><span>SHORT FORM</span><span>LONG FORM</span></div></section>
-  <section className="export-history"><div className="panel-heading"><span>Export library</span></div><div className="export-columns" aria-hidden="true"><span>Output</span><span>Format</span><span>Status</span></div><div className="export-empty"><Icon name="exports" width="34" height="34"/><h2>No exports yet</h2></div><div className="destination"><Icon name="folder"/><div><span>Output location</span><p>No folder connected</p></div></div></section>
- </div>
-}
