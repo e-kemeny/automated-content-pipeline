@@ -126,7 +126,7 @@ fn parse_probe(path: &Path, bytes: &[u8]) -> Result<Source, WorkerError> {
         height: dimension("height")?,
     })
 }
-fn probe(path: &Path) -> Result<Source, WorkerError> {
+fn probe(path: &Path, executable: &Path) -> Result<Source, WorkerError> {
     safe_path(path, false)?;
     let ext = path
         .extension()
@@ -137,7 +137,7 @@ fn probe(path: &Path) -> Result<Source, WorkerError> {
         return Err(error("invalid_video", "Unsupported video extension"));
     }
     let before = std::fs::metadata(path).map_err(|e| error("invalid_source", e))?;
-    let mut command = Command::new("ffprobe");
+    let mut command = Command::new(executable);
     command
         .args([
             "-v",
@@ -205,7 +205,8 @@ pub async fn select_source_video(app: tauri::AppHandle) -> Result<Option<Source>
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| error("invalid_path", e))?;
-        let source = probe(&path)?;
+        let resources = crate::runtime_resources::for_app(&app)?;
+        let source = probe(&path, &resources.ffprobe)?;
         app.state::<MediaSelection>().0.lock().unwrap().source = Some(source.clone());
         Ok(Some(source))
     })
@@ -220,6 +221,7 @@ pub async fn select_output_workspace(app: tauri::AppHandle) -> Result<Option<Str
         };
         let path = file.into_path().map_err(|e| error("invalid_path", e))?;
         safe_path(&path, true)?;
+        crate::runtime_resources::for_app(&app)?.allow_output(&path)?;
         let value = path.to_string_lossy().into_owned();
         app.state::<MediaSelection>().0.lock().unwrap().output = Some(value.clone());
         Ok(Some(value))

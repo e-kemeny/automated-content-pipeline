@@ -22,5 +22,30 @@
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; media-src http://review-media.localhost; object-src 'none'; base-uri 'self'"
     }
   },
-  "bundle": { "active": false, "resources": { "../worker/worker.py": "worker/worker.py", "../worker/processing.py": "worker/processing.py" }, "icon": ["icons/icon.ico", "icons/icon.png"] }
+  "bundle": { "active": false, "resources": {
+      "../worker/worker.py": "worker/worker.py",
+      "../worker/processing.py": "worker/processing.py",
+      "../../candidate_evidence.py": "pipeline/candidate_evidence.py",
+      "../../clip_boundary_experiment.py": "pipeline/clip_boundary_experiment.py",
+      "../../dense_observations.py": "pipeline/dense_observations.py",
+      "../../dense_to_shared.py": "pipeline/dense_to_shared.py",
+      "../../dev_test.py": "pipeline/dev_test.py",
+      "../../evaluation.py": "pipeline/evaluation.py",
+      "../../export_longform.py": "pipeline/export_longform.py",
+      "../../export_shorts.py": "pipeline/export_shorts.py",
+      "../../highlight_evaluation.py": "pipeline/highlight_evaluation.py",
+      "../../inspect_candidate_evidence.py": "pipeline/inspect_candidate_evidence.py",
+      "../../main.py": "pipeline/main.py",
+      "../../media_probe.py": "pipeline/media_probe.py",
+      "../../motion.py": "pipeline/motion.py",
+      "../../multimodal_timeline.py": "pipeline/multimodal_timeline.py",
+      "../../observation_persistence.py": "pipeline/observation_persistence.py",
+      "../../pipeline.py": "pipeline/pipeline.py",
+      "../../semantic_events.py": "pipeline/semantic_events.py",
+      "../../shared_analysis.py": "pipeline/shared_analysis.py",
+      "../../source_identity.py": "pipeline/source_identity.py",
+      "../../timeline_query.py": "pipeline/timeline_query.py",
+      "../../transcription.py": "pipeline/transcription.py",
+      "../../windows.py": "pipeline/windows.py"
+    }, "icon": ["icons/icon.ico", "icons/icon.png"] }
 }

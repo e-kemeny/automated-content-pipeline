@@ -6,6 +6,7 @@ mod processing;
 mod review_media;
 mod export_actions;
 mod runtime;
+mod runtime_resources;
 mod worker;
 
 use std::sync::Arc;

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import subprocess
 
 STAGES = ("Validating source", "Collecting observations and generating shared analysis",
           "Exporting Shorts", "Exporting long-form", "Finalizing outputs")
@@ -44,9 +45,31 @@ def validate_config(config):
     return video, workspace
 
 
+class PrivateTools:
+    """Desktop-only subprocess facade; preserve arguments but forbid tool search."""
+    def __init__(self, directory):
+        self.directory = directory
+    def __getattr__(self, name):
+        if name not in ("PIPE", "STDOUT", "DEVNULL", "CalledProcessError", "SubprocessError", "TimeoutExpired"):
+            raise RuntimeError(f"Unsupported packaged subprocess operation: {name}")
+        return getattr(subprocess, name)
+    def arguments(self, args, kwargs):
+        if not isinstance(args, (list, tuple)) or not args or args[0] not in ("ffmpeg", "ffprobe") or kwargs.get("shell") or "executable" in kwargs:
+            raise RuntimeError("Unsupported packaged media command")
+        executable = regular_path(str(self.directory / (args[0] + ".exe")))
+        return [str(executable), *args[1:]]
+    def run(self, args, **kwargs):
+        return subprocess.run(self.arguments(args, kwargs), **kwargs)
+    def Popen(self, args, **kwargs):
+        return subprocess.Popen(self.arguments(args, kwargs), **kwargs)
+
+
 def dependencies():
+    packaged = os.environ.get("CONTENT_PIPELINE_PACKAGED_ROOT")
     for tool in ("ffmpeg", "ffprobe"):
-        if shutil.which(tool) is None:
+        if packaged:
+            regular_path(str(Path(packaged) / "runtime" / "media" / (tool + ".exe")))
+        elif shutil.which(tool) is None:
             raise RuntimeError(f"Missing {tool}; install it separately and restart the application")
     root = Path(os.environ.get("CONTENT_PIPELINE_ROOT", ""))
     if not root.is_absolute() or not all((root / name).is_file() for name in
@@ -54,7 +77,18 @@ def dependencies():
         raise RuntimeError("Trusted development pipeline checkout is unavailable; rebuild from this checkout")
     # Set only by Rust, never supplied by the frontend or a source video.
     sys.path.insert(0, str(root))
-    return importlib.import_module("dev_test"), importlib.import_module("export_shorts"), importlib.import_module("export_longform")
+    modules = tuple(importlib.import_module(name) for name in ("dev_test", "export_shorts", "export_longform"))
+    if packaged:
+        trusted = regular_path(packaged, directory=True)
+        if root.resolve() != trusted / "pipeline":
+            raise RuntimeError("Packaged pipeline root mismatch")
+        facade = PrivateTools(trusted / "runtime" / "media")
+        # Only already-loaded application pipeline modules; never patch stdlib globally.
+        for module in tuple(sys.modules.values()):
+            file = getattr(module, "__file__", None)
+            if file and Path(file).resolve().parent == root.resolve() and getattr(module, "subprocess", None) is subprocess:
+                module.subprocess = facade
+    return modules
 
 
 def artifact(path, kind, duration=None):
@@ -74,6 +108,9 @@ def run(config, report):
         raise ValueError("Source must contain video and audio")
     # Fail before creating anything if source changed during the validation probe.
     validate_config(config)
+    packaged = os.environ.get("CONTENT_PIPELINE_PACKAGED_ROOT")
+    if packaged and workspace.resolve().is_relative_to(Path(packaged).resolve()):
+        raise ValueError("Processing outputs must be outside application resources")
     workspace.mkdir(exist_ok=False)
     (workspace / "desktop_job.json").write_text(json.dumps(
         dict(schema_version=1, purpose="owned desktop workspace; native terminal state determines completion", source=source, mode=config["mode"]), indent=2) + "\n", encoding="utf-8")

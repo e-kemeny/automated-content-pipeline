@@ -2,13 +2,15 @@ use crate::worker::{self, error, ManagedChild, WorkerError};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    path::PathBuf,
+    path::Path,
     process::{Command, Stdio},
     sync::{mpsc, Arc, Mutex},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, State};
+#[cfg(test)]
+use std::path::PathBuf;
 
 const JOB_TIMEOUT: Duration = Duration::from_secs(30);
 const LINE_LIMIT: u64 = 4096;
@@ -555,11 +557,8 @@ pub fn start_diagnostic_job(
             if supervisor.cancelled(&id) {
                 return Ok(());
             }
-            let path: PathBuf = app
-                .path()
-                .resolve("worker/worker.py", tauri::path::BaseDirectory::Resource)
-                .map_err(|e| error("worker_missing", e))?;
-            let command = worker::command_for_worker(&path)?;
+            let resources = crate::runtime_resources::for_app(&app)?;
+            let command = resources.worker_command()?;
             execute_job(&supervisor, &id, command, JOB_TIMEOUT, &|s| {
                 publish(&app, s)
             })
@@ -607,10 +606,8 @@ pub fn start_processing_job(
             if supervisor.cancelled(&id) {
                 return Ok(());
             }
-            let path = app
-                .path()
-                .resolve("worker/worker.py", tauri::path::BaseDirectory::Resource)
-                .map_err(|e| error("worker_missing", e))?;
+            let resources = crate::runtime_resources::for_app(&app)?;
+            let path = resources.worker.clone();
             let adapter = path.with_file_name("processing.py");
             if std::fs::read(&adapter).map_err(|e| error("worker_missing", e))?
                 != include_bytes!("../../worker/processing.py")
@@ -620,12 +617,8 @@ pub fn start_processing_job(
                     "Processing adapter differs from this build",
                 ));
             }
-            let mut command = worker::command_for_worker(&path)?;
-            let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../..")
-                .canonicalize()
-                .map_err(|e| error("pipeline_missing", e))?;
-            command.env("CONTENT_PIPELINE_ROOT", root);
+            resources.allow_output(Path::new(&config.workspace).parent().unwrap())?;
+            let command = resources.worker_command()?;
             execute(
                 &supervisor,
                 &id,

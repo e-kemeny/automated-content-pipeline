@@ -11,7 +11,6 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tauri::Manager;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const OUTPUT_LIMIT: u64 = 65536;
@@ -108,7 +107,7 @@ fn validate_response(bytes: &[u8], request_id: &str) -> Result<WorkerHealth, Wor
     }
 }
 
-fn interpreter(
+pub(crate) fn interpreter(
     override_path: Option<OsString>,
     virtual_env: Option<OsString>,
 ) -> Result<PathBuf, WorkerError> {
@@ -308,7 +307,16 @@ fn execute(
     })
 }
 
+#[cfg(test)]
 pub(crate) fn command_for_worker(path: &Path) -> Result<Command, WorkerError> {
+    let python = interpreter(
+        std::env::var_os("CONTENT_PIPELINE_PYTHON"),
+        std::env::var_os("VIRTUAL_ENV"),
+    )?;
+    command_with_python(path, &python)
+}
+
+pub(crate) fn command_with_python(path: &Path, python: &Path) -> Result<Command, WorkerError> {
     // Only the shipped worker is executable, not a path/code string supplied by React.
     if std::fs::read(path).map_err(|e| error("worker_missing", e))?
         != include_bytes!("../../worker/worker.py")
@@ -318,10 +326,6 @@ pub(crate) fn command_for_worker(path: &Path) -> Result<Command, WorkerError> {
             "Worker resource does not match this application build",
         ));
     }
-    let python = interpreter(
-        std::env::var_os("CONTENT_PIPELINE_PYTHON"),
-        std::env::var_os("VIRTUAL_ENV"),
-    )?;
     let mut command = Command::new(python);
     command.arg("-I").arg("-B").arg(path);
     #[cfg(windows)]
@@ -332,6 +336,7 @@ pub(crate) fn command_for_worker(path: &Path) -> Result<Command, WorkerError> {
     Ok(command)
 }
 
+#[cfg(test)]
 fn check(path: &Path) -> Result<WorkerHealth, WorkerError> {
     let command = command_for_worker(path)?;
     let id = format!("health-{}", REQUEST_ID.fetch_add(1, Ordering::Relaxed));
@@ -343,15 +348,15 @@ fn check(path: &Path) -> Result<WorkerHealth, WorkerError> {
 
 #[tauri::command]
 pub async fn check_python_worker(app: tauri::AppHandle) -> Result<WorkerHealth, WorkerError> {
-    let path = app
-        .path()
-        .resolve("worker/worker.py", tauri::path::BaseDirectory::Resource)
-        .map_err(|e| error("worker_missing", e))?;
     tauri::async_runtime::spawn_blocking(move || {
+        let resources = crate::runtime_resources::for_app(&app)?;
         let _guard = IN_FLIGHT
             .try_lock()
             .map_err(|_| error("busy", "Worker health check already running"))?;
-        check(&path)
+        let command = resources.worker_command()?;
+        let id = format!("health-{}", REQUEST_ID.fetch_add(1, Ordering::Relaxed));
+        let request = serde_json::json!({"request_id":id,"protocol_version":1,"command":"health_check"}).to_string();
+        execute(command, request.as_bytes(), &id, TIMEOUT)
     })
     .await
     .map_err(|e| error("process_error", e))?

@@ -203,3 +203,11 @@ Exports lists completed current-job videos with All/Shorts/Long-form filters, ac
 metadata, Review navigation, and validated Windows Open/Reveal actions. No
 cross-session history or file deletion. See [Export Library](docs/export-library-v08b.md)
 for security boundaries and verification.
+
+## Runtime packaging foundation (09A)
+
+Debug builds retain the existing developer Python/FFmpeg setup. Release builds now
+require validated private runtime resources and do not fall back to global tools.
+No runtime binaries or final installer are included yet. See
+[Standalone runtime foundation](docs/standalone-runtime-v09a.md) for layout,
+integrity rules, licensing gates and the 09B-09D deployment plan.
