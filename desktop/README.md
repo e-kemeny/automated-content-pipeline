@@ -211,3 +211,13 @@ require validated private runtime resources and do not fall back to global tools
 No runtime binaries or final installer are included yet. See
 [Standalone runtime foundation](docs/standalone-runtime-v09a.md) for layout,
 integrity rules, licensing gates and the 09B-09D deployment plan.
+
+## Private runtime local testing (09B)
+
+Opt-in release builds can use pinned private Python 3.14.11 and GPL-enabled FFmpeg
+9.1 without globally installed processing tools. Run `python desktop/tools/prepare_runtime.py`
+from the repository root, then follow [09B preparation and isolated launch](docs/standalone-runtime-v09b.md).
+Ordinary development commands remain unchanged. Generated runtimes are ignored.
+**Local development/testing only: public redistribution is blocked pending source,
+license and third-party notice compliance.** No installer or clean-machine claim.
+Packaged UI acceptance still requires the manual checks listed in that document.
