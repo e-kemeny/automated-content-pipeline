@@ -221,3 +221,9 @@ Ordinary development commands remain unchanged. Generated runtimes are ignored.
 **Local development/testing only: public redistribution is blocked pending source,
 license and third-party notice compliance.** No installer or clean-machine claim.
 Packaged UI acceptance still requires the manual checks listed in that document.
+
+## Windows installer for private testing (09C)
+
+Follow the [local NSIS build and acceptance guide](docs/standalone-installer-v09c.md).
+Default bundling remains disabled. Public redistribution is blocked pending licensing
+and corresponding-source clearance.
