@@ -227,3 +227,7 @@ Packaged UI acceptance still requires the manual checks listed in that document.
 Follow the [local NSIS build and acceptance guide](docs/standalone-installer-v09c.md).
 Default bundling remains disabled. Public redistribution is blocked pending licensing
 and corresponding-source clearance.
+
+## Desktop verification (09D)
+
+09C passed 18/18 manual checks on the development laptop. [Clean Windows and RTX desktop acceptance](docs/standalone-verification-v09d.md) remain pending. Private testing only.
