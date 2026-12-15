@@ -248,3 +248,7 @@ Optional modality filtering and atomic file output are described in [Timeline Qu
     python ocr_visual_evidence.py --manifest output/visual_evidence_v1/visual_evidence_manifest.json --output output/ocr_visual_evidence_v1.json --mode both
 
 [OCR Visual Evidence V1](docs/ocr_visual_evidence_v1.md) validates saved frame/crop hashes and produces separate text observations through an optional Tesseract subprocess backend. Missing OCR is explicitly unavailable, never empty-text success. No OCR engine was found on the development laptop; real recognition remains unverified. No gameplay-event classification is performed.
+
+## Adaptive Understanding V1
+
+The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) documents the frozen audio baseline, read-only event comparison and planned quiet-moment discovery experiment.

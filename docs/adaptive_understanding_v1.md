@@ -1,0 +1,180 @@
+# Adaptive Understanding V1 — 10A
+
+09D documentation was committed at 1ad0d02. Subsequent user acceptance was
+18/18 laptop and 15/15 independent desktop. Private development continues.
+Clean Windows verification and redistribution compliance remain release gates.
+These checks measure deployment, not highlight quality.
+
+## Frozen path at 1ad0d02
+
+1. desktop/worker/processing.py run creates a new workspace and calls
+   dev_test.paths_for and obtain_analysis. The CLI dev_test.run also supports
+   reuse. Store each source separately under <root>/<stem>/dev_test_v1/.
+2. dense_to_shared.generate calls dense_observations.collect. Its dense.json
+   (dense-observations v1) carries full_observations, motion_rows, visual,
+   timeline, coverage, source_identity, recipe and content_sha256.
+   observation_persistence.collect_observations produces full-observations v1.
+   main.analyze_audio uses mono 16 kHz signed PCM, mean absolute amplitude
+   per second including the last partial chunk. Starting at second 5, spike
+   equals current minus mean of five previous chunks. Score equals current
+   plus spike. Every eligible chunk competes, without a minimum peak threshold.
+   main.analyze_video_motion uses FFmpeg scdet=t=10 for scene evidence.
+   motion.score_motion_frames averages consecutive 160x90 grayscale differences
+   at 5 fps by later frame second and max-normalizes. Neither selects anchors.
+3. dense_to_shared.adapt calls evaluation.select_highlights on audio.score_rows
+   with score and limit 5. Stable descending sort retains input tie order.
+   Greedily require at least 15 seconds from every accepted anchor. Return
+   chronological order. Fewer than five distinct selections fails without
+   padding. windows.build_candidate_windows clamps [-10,+5] to the video.
+   shared_analysis.from_existing_signals creates shared_analysis.json v1.
+   candidate_windows.data contains five selected windows, not the ranked pool.
+   Signal envelopes distinguish not_analyzed from analyzed with empty data.
+4. export_shorts.select_windows checks the persisted selection. Both exporters
+   reuse it. export_longform.plan_segments expands by 15 seconds each way
+   and merges overlaps and gaps up to 5 seconds. Preserve exports/ manifests,
+   clips and candidate_review.csv. dev_test.review_text records anchor, bounds,
+   detector, score key/value, output path/note and blank human_quality_rating
+   and human_notes. A planned path alone does not establish export success.
+5. dev_test.obtain_analysis validates dense content, file_identity SHA-256
+   and size, dense_observations.recipe (six producer hashes and FFmpeg version),
+   absence of optional CLIP for this path and canonical equality to re-adaptation.
+   Keep source paths stable for V1. Opt-in V2 source_identity.prepare_v2 and
+   plan_signature provide content-based relocation checks. cached_shorts and
+   cached_longform validate outputs. Never replace a failed cache silently.
+
+Reproduction from repository root, with Python and FFmpeg/FFprobe available.
+Choose a new output root per recording and preserve the source digest, Git
+revision, exact tools, manifests and raw JSON. First command encodes new media.
+
+~~~powershell
+python dev_test.py videos/my_recording.mp4 --mode both --output-root output/experiment10a
+python dev_test.py videos/my_recording.mp4 --mode both --output-root output/experiment10a --cache-only
+~~~
+
+## Reuse outside the active path
+
+- main.run_pipeline and motion.add_motion_scores support earlier detector
+  comparisons. Audio + scene and audio + motion are experimental. Never use
+  their scores to reconstruct the frozen audio ordering.
+- dense_observations.visual_input accepts source-bound CLIP frame hypotheses
+  with model revision. shared_analysis.from_saved_semantics, evaluate_semantic_clip.py,
+  evaluate_temporal_semantics.py and evaluate_multiframe_semantics.compare
+  support visual experiments. visual_evidence.extract_evidence and
+  ocr_visual_evidence.py support frames, crops and optional OCR.
+- transcription.transcribe_media supports timestamped ASR. language_scoring.score_segments
+  and apply_results preserve contextual judgments and failures.
+  transcript_event_recognition.py, ocr_evidence_interpretation.py and
+  multimodal_event_fusion.fuse_events generate or group hypotheses.
+  These are optional, not verified gameplay events. No inference runs here.
+- multimodal_timeline.build_timeline, timeline_query.py and
+  candidate_evidence.build_candidate_evidence support time-aligned inspection.
+  narrative_clip_boundaries.build_plan and gameplay_boundary_evaluation.compare
+  support experimental boundaries and paired reviews. highlight_evaluation.evaluate_ratings
+  handles candidate ratings. retention.align_retention_with_v2 and
+  summarize_retention_intervals are descriptive only. Neither retention nor
+  selections supply labels. Candidate reviews alone cannot reveal missed events.
+
+## Incremental design, outside production
+
+- **10B discovery only.** Read verified dense data once. Emit a separate
+  versioned pool with stable IDs, anchor, supporting interval, discovery route,
+  raw measurement references and coverage. Preserve all audio rows and replay
+  the five anchors exactly. Add one independently budgeted motion-only proposal
+  route without an audio gate. Deduplicate coincident proposals retaining both
+  reasons. Freeze the budget and rule on development sources. Report new human
+  event coverage at equal total proposal counts and quiet misses. No reranking,
+  new inference or export changes.
+- **10C evidence.** Query before, during and after each proposal on the same
+  source clock. Save actual observed spans, gaps and resolution. Reuse motion,
+  audio, scene, available frames, ASR and semantic hypotheses. Missing evidence
+  stays unknown. Keep conflicting claims separate. No subsecond event inference
+  from speech spans or second bins. Optional game adapters add named evidence
+  without making a game profile mandatory.
+- **10D ranking.** Freeze one explainable fusion rule on development recordings.
+  Record each contribution, missing inputs, ties and suppression decisions.
+  Keep the ranked list separate from chronological presentation. Compare
+  modality ablations before promoting any rule.
+- **10E boundaries.** For fixed anchors, identify supported setup, action and
+  payoff spans separately. Preserve uncertainty and fall back to fixed cuts
+  when evidence is weak. Compare with existing paired boundary tools before
+  allowing either exporter to consume a new shared selection.
+- Keep CPU as reference. Future NVIDIA acceleration must use the same evidence
+  contract. Cache each stage by schema, source digest, input artifact digests,
+  producer/config versions, timebase, model revision, precision and device where
+  applicable. Invalidate descendants on change. Publish separate immutable
+  artifacts. Shorts and long-form should share discovery, evidence and ranking.
+
+## Read-only event comparison
+
+Use a shared analysis containing source SHA-256 and a separately reviewed
+gameplay-event-annotations v1 file for the same recording. Existing template
+creation is optional and writes a new file. Never score a blank template as
+a reviewed recording. Use the same frozen annotations for every system.
+
+~~~powershell
+$analysis = 'output/experiment10a/my_recording/dev_test_v1/shared_analysis.json'
+python gameplay_events.py template --analysis $analysis --output output/experiment10a/events.json
+# After human annotation, run the read-only comparison
+python evaluate_candidate_events.py $analysis output/experiment10a/events.json
+python -B -m unittest test_evaluate_candidate_events test_gameplay_events test_evaluation_v2
+git diff --check
+~~~
+
+The adapter validates both documents and reconciles reported digest, duration
+and common identity fields. It does not open media or authenticate these claims.
+Candidate sets may differ. Only analyzed windows with a valid second qualify.
+Missing anchors, invalid bounds, nonfinite values and incompatible documents
+fail. Human exact_point and exact_interval records qualify unless explicitly
+uncertain. Clip-level and uncertain IDs are reported separately. Equal start/end
+pairs across labels count as one temporal opportunity with all IDs retained.
+Adjudicate repeated labels of the same event with slightly different bounds
+before freezing. Event type classification is outside this measurement.
+
+evaluation.evaluate_predictions matches chronological anchors to the unused
+eligible region ending earliest, then earliest start. Bounds inclusive, zero
+tolerance. Exact points require equality. A shared endpoint can credit only one
+region per prediction. Window overlap alone never counts. Duplicate predictions
+consume budget and may match separate overlapping regions, never the same
+region twice. Unmatched predictions are false positives. Empty denominators
+return zero by convention. Report empty/unreviewed sets as unevaluable in
+benchmark conclusions. JSON includes matches, misses, counts, precision,
+recall, F1 and region identities. Legacy ±5 s results are separate.
+
+## Evaluation protocol
+
+1. Split by complete recording/session before tuning. Keep related edits together.
+   Stratify game, commentary, edits and quiet gameplay. Existing studied footage
+   belongs in development. Freeze held-out IDs, source digests, rules, budgets
+   and versions before scoring. Keep predictions separate from labels.
+2. Have reviewers independently watch entire recordings blind to selection.
+   Record unique interesting moments, inclusive acceptable anchor intervals or
+   exact points, descriptions, type, uncertainty, annotator and adjudication.
+   Record reviewed spans and negative stretches. The existing gameplay schema
+   nests events under candidates. Its subset supports supplied-label diagnostics
+   only. Do not attach missed moments to fictitious candidates. A source-wide
+   annotation adapter and coverage record are needed before full recall claims.
+3. At fixed discovery budget N, recall = unique matched regions / eligible
+   regions. At K=5 after suppression, precision@K = matched predictions / K.
+   Compare identical sources and budgets. Report underfill and failed jobs
+   separately. Adapter precision divides by actual predictions and equals P@5
+   only for five outputs. F1 is the harmonic mean of precision and recall.
+   Report per-recording counts and macro means over evaluable recordings.
+4. With complete graded pooled judgments, compute nDCG@5 in score order using
+   gain 2^grade - 1 divided by log2(rank + 1), rank starting at 1. Divide by
+   ideal DCG, omit zero ideal and incomplete pools. Give repeated hits no extra
+   gain. Save rank before chronological sorting. Do not infer it from CSV order.
+5. Freeze anchors for boundary comparisons and cap total retained seconds per
+   output mode. Use independently labeled desired clip spans for
+   evaluation_v2.evaluate_windows (half-open best IoU and union coverage,
+   no one-to-one credit). Blind and randomize paired variants. Rate relevance,
+   entertainment, context and completeness independently from 1 poor to 5
+   excellent, with timing errors and notes. Keep separate keyed dimensions
+   alongside existing review IDs. Report paired mean differences and counts
+   per dimension. Missing ratings stay missing. Never infer them from one score.
+6. Measure wall seconds per stage and per source minute, cold and cached runs
+   separately. Sample summed process-tree resident bytes at a fixed cadence
+   and report the peak, cadence and shared-memory caveat. Record hardware,
+   tool versions and future peak GPU memory. Compare CPU/GPU on identical
+   inputs and settings, including output drift. Audit misses, near misses,
+   duplicates, quiet events, false alarms, truncation and missing signals
+   with timestamps and reasons. No new benchmark outcomes are claimed.
