@@ -238,7 +238,23 @@ measure full-recording recall. No evaluation key appears without annotations.
 
 Development cache my_recording yielded audio seconds 40, 69, 84, 146, 170.
 Motion 40, 71 and 156 attached to 40, 69 and 146. Motion 190 added a sixth
-anchor. Equal budget retained 69, 84, 146, 170 and 190. These are structural
-observations only. Quiet-event correctness was tested synthetically.
-10C should collect source-wide independent labels and inspect aligned
-before/action/after evidence for added and displaced proposals before ranking.
+anchor. Equal budget retained 69, 84, 146, 170 and 190. Quiet-event detection was
+tested with synthetic fixtures.
+
+### Qualitative review of the BedWars recording
+
+After watching the original recording, the reviewer judged the new motion
+candidate at 190 seconds a solid highlight. The original audio candidate at
+40 seconds contained more fighting and was better overall. Motion discovery
+therefore found an additional worthwhile moment, but the reviewer preferred
+keeping 40 seconds when the five-candidate budget forced a choice.
+
+This comparison supports separating discovery from final ranking. Retain all
+six candidates for 10C so multimodal evidence from before, during and after
+each moment can inform the choice without excluding either clip in advance.
+
+The recording was already edited. Earlier cuts may have removed stretches
+where independent motion discovery could add value. Keep this recording as
+a regression fixture and evaluate quality on unedited gameplay with independent
+human annotations covering each full recording. This single qualitative
+comparison does not establish a statistically validated improvement.
