@@ -178,3 +178,67 @@ recall, F1 and region identities. Legacy ±5 s results are separate.
    inputs and settings, including output drift. Audit misses, near misses,
    duplicates, quiet events, false alarms, truncation and missing signals
    with timestamps and reasons. No new benchmark outcomes are claimed.
+
+## 10B offline discovery
+
+Run from the repository root. Choose a fresh report filename each time.
+
+~~~powershell
+python -B adaptive_discovery.py output/dev_tests/my_recording/dev_test_v1/dense.json --analysis output/dev_tests/my_recording/dev_test_v1/shared_analysis.json --output output/adaptive_discovery_10b.json
+python -B -m unittest test_adaptive_discovery test_evaluate_candidate_events test_gameplay_events test_evaluation_v2 test_dense_observations test_observation_persistence test_dense_to_shared
+~~~
+
+Optional flags are --analysis for cross-checking, --annotations for a human
+gameplay-event-annotations v1 document, and positive integer --before 10,
+--after 5, --separation 15 and --limit 5 (maximum 5 motion proposals).
+Publication uses highlight_evaluation.publish and exclusive atomic save.
+No source decode, producer rerun, inference or desktop integration occurs.
+
+dense_to_shared.adapt validates dense v1 and replays the original five.
+The optional shared file must agree on source metadata, dense digest,
+Audio-only detector and exact windows. These are artifact checks only.
+Source bytes and producer freshness are not independently reverified.
+Invalid dense caches, including missing or noncontiguous required motion
+and recordings unable to supply five audio anchors, fail closed. Regenerate
+separately if needed. The peak helper returns no proposals for missing,
+empty or constant data and never bridges gaps in sparse inputs.
+
+For each one-second raw motion mean x, let m be the recording median and
+M the maximum. Keep x > m and x >= (m + M)/2. Report x and x/M.
+This requires above-typical activity without using audio. Exclude bins
+containing a scdet observation (floor of its timestamp). An analyzed empty
+scene list means no reported cuts. Require two consecutive eligible bins
+to reject single spikes. Use the earliest maximum in each contiguous run,
+then greedily keep descending peaks, earlier first on ties, at least
+separation seconds apart, stopping at limit. One long camera pan can
+still qualify. Fast edits, noise, extreme outliers and near-constant signals
+can cause false positives or misses. These defaults are experimental.
+
+The adaptive-discovery v1 JSON stores source_video, config, dense provenance,
+original audio windows and motion proposals in strength order. Each proposal
+records its half-open support span. The full audio pool remains in the
+digest-referenced dense cache. Merge by anchor distance, independent of
+context overlap. Attach each peak strictly closer than separation to the
+nearest frozen anchor (earlier on ties), retaining both timestamps and
+scores. Otherwise add a motion-only anchor. Expanded rows are chronological
+with source-digest:second IDs, route, evidence and context. Context contains
+original audio, motion and scene rows by timestamp in [t-before,t+after)
+clamped to source duration, with per-stream status. Times are seconds.
+A merged peak outside a custom short context retains its own support.
+No context interval changes a production cut.
+
+Compare all expanded anchors against the five originals for discovery.
+More proposals alone can raise recall. For equal_budget_seconds reserve
+up to two strongest novel motion anchors and fill to five from the original
+five by descending audio score then earliest time. This allocation does
+not combine scores. Both comparisons reuse 10A compare on anchor points.
+Additional regions are previously unmatched eligible regions now matched.
+Check losses too using unmatched. Candidate-based annotations alone cannot
+measure full-recording recall. No evaluation key appears without annotations.
+
+Development cache my_recording yielded audio seconds 40, 69, 84, 146, 170.
+Motion 40, 71 and 156 attached to 40, 69 and 146. Motion 190 added a sixth
+anchor. Equal budget retained 69, 84, 146, 170 and 190. These are structural
+observations only. Quiet-event correctness was tested synthetically.
+10C should collect source-wide independent labels and inspect aligned
+before/action/after evidence for added and displaced proposals before ranking.
