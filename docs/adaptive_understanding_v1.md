@@ -258,3 +258,81 @@ where independent motion discovery could add value. Keep this recording as
 a regression fixture and evaluate quality on unedited gameplay with independent
 human annotations covering each full recording. This single qualitative
 comparison does not establish a statistically validated improvement.
+
+## 10C candidate evidence
+
+Run from the repository root with the 10B inputs above and a fresh output path.
+
+~~~powershell
+python -B adaptive_evidence.py output/adaptive_discovery_10b.json output/dev_tests/my_recording/dev_test_v1/dense.json --output output/adaptive_evidence_10c.json
+python -B -m unittest test_adaptive_evidence test_adaptive_discovery test_evaluate_candidate_events test_gameplay_events test_evaluation_v2 test_dense_observations test_observation_persistence test_dense_to_shared
+~~~
+
+The offline adapter replays discover with the saved configuration. Canonical
+equality of the entire discovery document except optional evaluation is
+required, including source identity, dense content digest, proposal support,
+contexts and allocation. This checks consistency between artifacts. It cannot
+authenticate the original video or detect a changed file on disk without
+reading it. No media decode, annotation lookup, ranking or export occurs.
+
+The adaptive-evidence v1 JSON contains source_video, discovery_sha256
+(canonical discovery excluding evaluation), discovery_config, original
+provenance including source digest, producer recipe and coverage, clocks,
+modalities, recording_medians, config and limitations. Each chronological
+candidate retains ID, second, route and original audio and/or motion evidence.
+New intervals and mean_changes replace the discovery context in this report
+only. Optional visual coverage is recorded without interpreting CLIP labels.
+
+### Measurements
+
+For integer anchor t, let L=t-radius and R=t+radius+1. Use [L-before,L),
+[L,R), [R,R+after), intersected with [0,duration). Defaults are --before 5,
+--radius 2 and --after 5, all positive integers. The central span includes
+the anchor bin and two bins on either side. These spans leave clip cuts intact.
+
+- A bin belongs by integer start second. Partial final bins count once.
+  Coverage is count / expected_bins when nonempty. Missing seconds are listed.
+  The dense v1 contract still rejects missing required streams and malformed
+  caches. Within intervals absent values stay null and observed zero stays zero.
+- Audio x is mean absolute 16 kHz PCM amplitude. Motion x is the mean absolute
+  consecutive grayscale pixel difference divided by 255, sampled at 5 fps
+  and grouped by later frame second. For observed bins report mean=sum(x)/n,
+  peak=max(x), population SD=sqrt(sum((x-mean)^2)/n). Changes subtract adjacent
+  means in time order, null when either side is empty.
+- Normalize each channel to a binary indicator x > recording median of that
+  channel. Report longest consecutive true run in bins, breaking at gaps.
+  For common seconds only, divide counts of both, audio only, motion only
+  and neither by paired count. No pairs gives null fractions. Constant
+  signals never exceed their median. Below or equal can still be audible.
+- Scene times use emitted scdet timestamps (threshold 10). Frequency is
+  detection count / observed interval length in seconds. Empty analyzed
+  spans of positive length with no detections yield zero. Clock offsets
+  remain unverified even though both reported stream starts are zero.
+
+### Edited BedWars regression recording
+
+232 bins per signal, 43 scene detections, no cached semantic frames.
+Medians were 3095.32 PCM and 0.13216 motion. Each span has five paired bins.
+Means below follow before / during / after. The last columns cover during only.
+
+| Anchor (s) | Audio | Motion | Both above | Motion only | Scene count |
+|---:|---|---|---:|---:|---:|
+| 40 | 2699 / 3058 / 3066 | .1809 / .1481 / .1678 | 2/5 | 1/5 | 1 |
+| 69 | 2976 / 3067 / 3731 | .1114 / .1405 / .1587 | 0/5 | 2/5 | 2 |
+| 84 | 3192 / 3930 / 3004 | .0886 / .1675 / .1589 | 3/5 | 1/5 | 1 |
+| 146 | 2416 / 3100 / 2912 | .1281 / .1792 / .1313 | 2/5 | 2/5 | 2 |
+| 170 | 3052 / 3418 / 2511 | .1245 / .0850 / .1121 | 1/5 | 1/5 | 2 |
+| 190 | 3329 / 3152 / 2856 | .1287 / .1764 / .1394 | 3/5 | 1/5 | 0 |
+
+At 40 s the central audio peak was higher (4310 vs 3687) and audio rose
+from the lead-in while it declined at 190 s. All five lead-in bins at 40 s
+had elevated motion alone. Yet 190 s had a longer central above-median motion
+run (four vs three bins), more joint activity and higher mean motion. The
+40 s interval also includes a discontinuity at 42.483333 s. Edits, camera
+movement and soundtrack can affect these measures. They cannot establish
+how much fighting occurred or explain the preference conclusively.
+
+For 10D keep the expanded pool, freeze a transparent ranking experiment
+and compare modality ablations at equal budgets on independently annotated
+unedited sessions. Keep this edited recording for regression only. Neither
+the observed preference nor these descriptive differences validate a ranking.

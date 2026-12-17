@@ -251,6 +251,8 @@ Optional modality filtering and atomic file output are described in [Timeline Qu
 
 ## Adaptive Understanding V1
 
-The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) documents the frozen audio baseline, read-only event comparison and planned quiet-moment discovery experiment.
+The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) documents the frozen audio baseline, read-only event comparison and offline discovery experiment.
 
 [10B adaptive discovery](docs/adaptive_understanding_v1.md#10b-offline-discovery) compares the frozen five anchors with sustained motion proposals from cached observations. It writes a separate report without changing exports.
+
+[10C candidate evidence](docs/adaptive_understanding_v1.md#10c-candidate-evidence) describes audio, motion, scene changes and their timing across every expanded candidate without reranking clips.
