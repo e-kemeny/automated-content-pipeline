@@ -90,11 +90,12 @@ python dev_test.py videos/my_recording.mp4 --mode both --output-root output/expe
   stays unknown. Keep conflicting claims separate. No subsecond event inference
   from speech spans or second bins. Optional game adapters add named evidence
   without making a game profile mandatory.
-- **10D ranking.** Freeze one explainable fusion rule on development recordings.
+- **10D speech and semantics.** Align cached interpretations across all proposals.
+- **Deferred ranking.** Freeze one explainable fusion rule on development recordings.
   Record each contribution, missing inputs, ties and suppression decisions.
   Keep the ranked list separate from chronological presentation. Compare
   modality ablations before promoting any rule.
-- **10E boundaries.** For fixed anchors, identify supported setup, action and
+- **Deferred boundaries.** For fixed anchors, identify supported setup, action and
   payoff spans separately. Preserve uncertainty and fall back to fixed cuts
   when evidence is weak. Compare with existing paired boundary tools before
   allowing either exporter to consume a new shared selection.
@@ -332,7 +333,101 @@ run (four vs three bins), more joint activity and higher mean motion. The
 movement and soundtrack can affect these measures. They cannot establish
 how much fighting occurred or explain the preference conclusively.
 
-For 10D keep the expanded pool, freeze a transparent ranking experiment
+For future ranking keep the expanded pool, freeze a transparent ranking experiment
 and compare modality ablations at equal budgets on independently annotated
 unedited sessions. Keep this edited recording for regression only. Neither
 the observed preference nor these descriptive differences validate a ranking.
+
+## 10D speech and semantic evidence
+
+Run from the repository root after 10C with a matching shared analysis and
+a fresh output filename. The CLI publishes atomically without replacement.
+
+~~~powershell
+python -B adaptive_semantics.py output/adaptive_evidence_10c.json output/adaptive_discovery_10b.json output/dev_tests/my_recording/dev_test_v1/dense.json output/shared_analysis_v1.json --output output/adaptive_semantics_10d.json
+python -B -m unittest test_adaptive_semantics test_adaptive_evidence test_adaptive_discovery test_transcription test_language_scoring test_semantic_clip test_multimodal_timeline test_evaluate_candidate_events test_evaluation_v2 test_dense_observations test_dense_to_shared test_observation_persistence
+~~~
+
+### Contract and audit
+
+adaptive-semantics v1 embeds unchanged 10C evidence, including discovery
+routes, intervals, source and dense provenance. The adapter replays 10C from
+the discovery report and dense cache and requires canonical equality.
+multimodal_timeline.reconcile requires matching declared SHA-256 and common
+media fields across artifacts. Paths may differ. It does not rehash media.
+evidence_sha256 and shared_sha256 identify canonical input documents.
+Use a trusted shared analysis for the entire recording. Both output modes
+can eventually reference this one report. No production consumer changed.
+
+channels stores availability, counts and original provenance. The original
+10C visual status refers only to the dense file. The additional clip channel
+comes from shared analysis. Candidate IDs and seconds link the two layers.
+Before, during and after use exactly the 10C half-open bounds.
+
+- transcription.validate_segments checks ASR and optional word timings and
+  probabilities. Require positive spans with text. Each interval points to
+  zero-based segments with overlap max(0,min(ends)-max(starts)) in seconds.
+  speech_seconds sums intersections with the union of ASR spans, avoiding
+  double counting. Coverage divides by interval length. Changes subtract
+  preceding coverage from following coverage. Empty time or missing input
+  gives null coverage. Analyzed with no overlap gives zero over positive time.
+  This means no detected speech there. Pauses inside spans and missed speech
+  remain possible. Silence carries no quality judgment.
+- segments retains exact source text, timing and metadata. Words are whole
+  segment whitespace tokens. Rate = 60 times words / segment seconds.
+  Partial overlaps reference the same full segment without distributing
+  words, scores or emotional intent across seconds.
+- language_scoring.contract and fingerprint check language-v1 configuration
+  and transcript signature. Match index, timestamps and text exactly.
+  Preserve scores, status and failure reasons per dimension. Failed scores
+  remain null. Qwen estimates contextual relevance, humor, reaction and
+  narrative context (including possible setup) with one neighbor each side.
+  No separate anticipation or outcome detector is inferred. Transcript rule
+  matches and multimodal_event_fusion groups are hypotheses and excluded.
+  narrative_clip_boundaries stays separate. No keyword rules are applied.
+- dense_observations.visual_input checks source-bound CLIP point samples.
+  frame_indices reference clip_hypotheses at start <= timestamp < end.
+  Preserve original frame scores and labels separately from motion and cuts.
+  Missing streams give null references, analyzed empty lists give [].
+  Interval-level visual predictions and unsupported language contracts fail
+  closed. A missing channel requires a compatible upstream analysis to enable it.
+
+### Real edited BedWars fixture
+
+The offline CPU join took 0.68 s wall time including startup and publication.
+No new inference, decoding or downloads. No peak memory measurement.
+Historical CPU timings in shared_analysis_v1.json were 39.98 s for 19
+faster-whisper small.en int8 segments, 541.50 s for all four Qwen2.5-1.5B-Instruct
+signals together and 92.65 s for 232 openai/clip-vit-base-patch32 frames.
+Full model revisions, prompts where applicable and options are in channels.
+ASR word alignment was off. Optional upstream environments are described by
+requirements-transcription.txt, requirements-language.txt and requirements-clip.txt.
+Only standard Python and repository modules are needed here. CLIP supports
+device selection. No GPU path was tested or changed.
+
+Seconds covered per five-second span. R/H/N/C are reaction, humor, narrative
+context and contextual relevance for the one overlapping central segment.
+Last column counts winning prompt labels across five central samples.
+
+| Anchor | Before / during / after | R / H / N / C | CLIP hypotheses |
+|---:|---|---|---|
+| 40 | 5 / 4.21 / 3.65 | .7 / .2 / .8 / .9 | victory 3, kill 2 |
+| 69 | 1.79 / 4.37 / 5 | .7 / .8 / .6 / .9 | victory 3, objective 2 |
+| 84 | 5 / 5 / 1.55 | .7 / .2 / .8 / .9 | combat 2, kill 2, objective 1 |
+| 146 | 5 / 5 / 5 | .7 / .2 / .8 / .9 | death 2, objective 1, kill 1, victory 1 |
+| 170 | 5 / 5 / 5 | .8 / .5 / .7 / .9 | death 3, kill 1, combat 1 |
+| 190 | 4.01 / .31 / 5 | .7 / .2 / .8 / .9 | death 3, kill 1, combat 1 |
+
+At 40 s the 31.60-42.21 segment includes "I love the bed break".
+At 190 s the 192.69-212.80 segment includes "he's afk half the time".
+Only its first 0.31 s overlaps [188,193). Neither phrase has a known
+word time. Central speech coverage differs sharply despite identical text
+scores and stronger sustained central motion at 190. CLIP uses game-specific
+prompts and does not confirm the actions or explain the human preference.
+The 131.94-159.97 segment alone covers all three 146 s spans.
+
+Nine synthetic checks exercise overlap, gaps, edge truncation, optional
+word metadata, failed scores, frame endpoints, mismatches and replay.
+The real run checks integration only. For 10E audit temporal precision
+and modality coverage against independent full-session annotations on
+unedited gameplay before testing ranking. Keep edited footage for regression.

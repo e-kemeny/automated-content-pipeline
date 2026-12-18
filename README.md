@@ -256,3 +256,5 @@ The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) d
 [10B adaptive discovery](docs/adaptive_understanding_v1.md#10b-offline-discovery) compares the frozen five anchors with sustained motion proposals from cached observations. It writes a separate report without changing exports.
 
 [10C candidate evidence](docs/adaptive_understanding_v1.md#10c-candidate-evidence) describes audio, motion, scene changes and their timing across every expanded candidate without reranking clips.
+
+[10D speech and semantic evidence](docs/adaptive_understanding_v1.md#10d-speech-and-semantic-evidence) aligns cached ASR spans, language judgments and CLIP hypotheses with the expanded pool. No new inference or ranking.
