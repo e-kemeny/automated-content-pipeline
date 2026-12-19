@@ -431,3 +431,124 @@ word metadata, failed scores, frame endpoints, mismatches and replay.
 The real run checks integration only. For 10E audit temporal precision
 and modality coverage against independent full-session annotations on
 unedited gameplay before testing ranking. Keep edited footage for regression.
+
+## 10E.1 evidence quality
+
+Run from the repository root. Use a new output filename for each audit.
+
+~~~powershell
+python -B evidence_quality.py output/adaptive_semantics_10d.json output/adaptive_discovery_10b.json output/dev_tests/my_recording/dev_test_v1/dense.json output/shared_analysis_v1.json --output output/evidence_quality_10e1.json
+python -B -m unittest test_evidence_quality test_adaptive_semantics test_adaptive_evidence test_adaptive_discovery test_transcription test_language_scoring test_semantic_clip test_multimodal_timeline test_evaluate_candidate_events test_evaluation_v2 test_gameplay_events
+~~~
+
+The offline audit reconstructs 10D from the embedded 10C evidence and
+source-matched inputs, then checks canonical equality. It stores reported
+source identity, canonical digests and channel provenance in evidence-quality
+v1. It checks consistency without reading video or authenticating input files.
+No inference or annotation access occurs. Missing channels retain their status.
+Null statistics indicate no samples. Pearson r uses complete vectors only
+and is null for constant columns or fewer than two rows.
+
+### Language
+
+All 19 rows passed strict raw JSON replay across all four channels. The
+table uses population SD. Frequencies list score followed by count in parentheses.
+
+| Dimension | Min | Max | Mean | Median | SD | Unique | Frequencies |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Relevance | .75 | .9 | .8842 | .9 | .0460 | 2 | .75 (2), .9 (17) |
+| Humor | 0 | .8 | .2395 | .2 | .1561 | 5 | 0 (1), .2 (15), .25 (1), .5 (1), .8 (1) |
+| Reaction | .25 | .8 | .6421 | .7 | .1656 | 4 | .25 (2), .3 (1), .7 (14), .8 (2) |
+| Narrative context | 0 | .8 | .6868 | .8 | .2200 | 6 | 0 (1), .25 (1), .4 (1), .6 (1), .7 (2), .8 (13) |
+
+Seven distinct raw responses and seven vectors. In table order (.9, .2,
+.7, .8) occurs 13/19 times (68.42%), or 12 repeats beyond the first
+(63.16%). Zero-based segments 3 ("The first pack is Sleepless 16x"),
+5 ("I love the bed break") and 17 ("he's afk half the time") share it.
+The saved prompts match their distinct targets and neighboring context.
+language-v1 asks Qwen for four independent subjective judgments, with
+sampling off and 160 new tokens maximum. The parser rejects malformed,
+duplicate or missing fields without rounding or default scores. The cache
+reuses a transcript/contract as a whole. Repetition already exists in
+the stored generations. These artifacts cannot explain why Qwen repeated.
+
+Pearson r for reaction/context .900, relevance/context .876 and
+relevance/reaction .812 suggests potential redundancy. Humor with relevance
+.252, reaction .287 and context .103. Only the first two segments vary from
+.9 relevance, so apparent relationships can depend on the introduction.
+Neither concentration nor correlation proves model accuracy or independence.
+
+### Vision and speech
+
+The seven Minecraft prompts won kill 65, victory 59, death 48, objective 32,
+combat 20, transition 7 and neutral 1 times. semantic_clip.timeline_runs
+reconstructed all 232 one-second samples from scaled image/text logits.
+Winning softmax over these prompts ranged .1873-.9187 (mean .3930,
+median .3665, population SD .1273). Median top-two gap .1054, minimum
+.0038. The JSON includes per-prompt logit and softmax summaries. Adjacent
+winners repeated 88/231 times across 144 runs, longest five samples.
+All 18 candidate spans have five frames each. The 40 and 190 s centers
+have different mixtures (see 10D), but 170 and 190 have identical winner
+counts. Frequent victory and rare neutral warrant blind frame review.
+A forced choice can label unrelated footage. No calibrated confidence,
+verified event count or accuracy follows from these samples.
+
+19 ASR spans range 4.16-28.03 s (mean 10.38, median 8.55, population SD
+6.13). Their union covers 197.23/231.433288 s (85.22%), no overlaps.
+Ten gaps including the trailing fraction total 34.20 s. The longest
+is [187.01,192.69). Six segments span multiple contexts. Segment 16
+covers all three 170 s spans and part of the 190 s lead-in. Segment 8
+bridges 69 and 84 s contexts. See the 10D table for interval coverage.
+VAD was enabled but there are no word timings, word probabilities or
+independent transcript references. Span coverage cannot measure speaking
+time or locate reactions. No individual words are assigned to intervals.
+
+### Blind review of unedited sessions
+
+10A nests events under disclosed candidates. Use recording-review v1
+instead for independent collection. It reuses source claims and event
+time conventions without exposing proposals. It is separate from the
+10A comparison CLI. Assign a session to development or held_out before
+review and keep related recordings together. Maintain a private split
+register by session and digest. The validator checks one document only.
+
+After confirming a recording is raw, supply its lowercase SHA-256 and
+duration in seconds. Replace the PowerShell variables with verified metadata.
+Give the reviewer only the recording and empty JSON. Use one file per reviewer.
+
+~~~powershell
+python -B recording_review.py template output/session01.json --sha256 $sha --duration $seconds --split development --reviewer R1
+# Edit the JSON while watching the complete recording, then validate
+python -B recording_review.py validate output/session01.json
+~~~
+
+Optional --game records the title. Add objects with numeric start_seconds
+and end_seconds to reviewed for every watched interval, including stretches
+with no events. Leave events empty if none were found. Unreviewed gaps
+remain unknown. Complete requires the union to cover the entire source.
+
+For each event add an object to events with unique text event_id,
+start_seconds, end_seconds, description, certainty ("certain" or "uncertain")
+and integer rating. Use positive spans within reviewed time. Optional
+peak_seconds must lie within the event, including endpoints. Optional setup,
+action and payoff each use the same two time fields within the event.
+Omit unknown stages. Rate editorial interest using the following anchors.
+
+1. Routine activity that can be cut.
+2. Minor context useful only alongside another moment.
+3. Worth keeping with surrounding setup.
+4. Strong standalone highlight.
+5. Defining moment essential to this session.
+
+Freeze independent reviews before revealing outputs. Adjudicate uncertainty
+separately. The local inventory contains the edited regression video and
+an empty test.mp4, with no confirmed raw gameplay.
+
+### 10E.2 recommendation
+
+Collect blind full-session reviews and a separate held-out set. Check
+temporal alignment and missed moments at fixed budgets. Consider audio,
+motion continuity and scene changes as observable baselines. Use ASR overlap
+as context with missingness explicit. Hold back raw Qwen vectors, CLIP
+winner labels and inferred word timing pending independent validation.
+Test incremental predictive value separately from semantic correctness.
