@@ -552,3 +552,32 @@ motion continuity and scene changes as observable baselines. Use ASR overlap
 as context with missingness explicit. Hold back raw Qwen vectors, CLIP
 winner labels and inferred word timing pending independent validation.
 Test incremental predictive value separately from semantic correctness.
+
+## 10E.2B experimental ranking
+
+~~~powershell
+python -B adaptive_ranking.py output/adaptive_discovery_10b.json output/dev_tests/my_recording/dev_test_v1/dense.json output/adaptive_evidence_10c.json output/adaptive_semantics_10d.json --top-five --output output/adaptive_ranking_10e2b.json
+python -B -m unittest test_adaptive_ranking test_adaptive_discovery test_adaptive_evidence test_adaptive_semantics test_evidence_quality
+~~~
+
+Choose a fresh output path. The offline CLI replays discovery and evidence
+from cache and checks the 10D embedded evidence digest and candidate mapping.
+It ignores Qwen, CLIP and speech for scoring. No inference or clip changes.
+
+Use the central 10C interval only. In --weights 1 1 1 1 order, features are
+mean PCM amplitude, mean motion, longest consecutive above-median motion
+run divided by expected bins, and fraction of paired bins above both
+recording medians. Defaults give each 25%. Supply finite nonnegative
+relative weights with a positive total. Drop disabled, constant or
+incompletely observed features pool-wide and renormalize remaining weights.
+Sum weight times (x-min)/(max-min) using expanded-pool extrema per feature.
+A normalized zero can represent an observed minimum. No usable features
+means null scores and no selection. Sort descending, then earlier anchor,
+then ID. Optional --top-five lists up to five seconds in rank order without
+further suppression. The report always retains the full pool.
+
+Edited fixture order (seconds) was 84, 190, 146, 40, 69, 170. Motion and
+joint activity favored 190 over the reviewer's preferred 40. Equal weights
+can emphasize correlated motion features. Scores depend on the pool and
+cannot be compared across recordings. Independent raw gameplay validation
+remains deferred. No improvement established.

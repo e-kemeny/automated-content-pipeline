@@ -260,3 +260,5 @@ The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) d
 [10D speech and semantic evidence](docs/adaptive_understanding_v1.md#10d-speech-and-semantic-evidence) aligns cached ASR spans, language judgments and CLIP hypotheses with the expanded pool. No new inference or ranking.
 
 [10E.1 evidence quality](docs/adaptive_understanding_v1.md#10e1-evidence-quality) audits cached model outputs and documents blind, full-recording annotation for unedited gameplay.
+
+[10E.2B experimental ranking](docs/adaptive_understanding_v1.md#10e2b-experimental-ranking) reports per-feature contributions for the full cached pool without changing exports.
