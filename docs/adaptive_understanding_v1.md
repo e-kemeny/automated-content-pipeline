@@ -581,3 +581,45 @@ joint activity favored 190 over the reviewer's preferred 40. Equal weights
 can emphasize correlated motion features. Scores depend on the pool and
 cannot be compared across recordings. Independent raw gameplay validation
 remains deferred. No improvement established.
+
+## 10E.3A controlled ablations
+
+Run from the repository root with a fresh output filename.
+
+~~~powershell
+python -B ranking_ablation.py output/adaptive_discovery_10b.json output/dev_tests/my_recording/dev_test_v1/dense.json output/adaptive_evidence_10c.json output/adaptive_semantics_10d.json --output output/ranking_ablation_10e3a.json
+python -B -m unittest test_ranking_ablation test_adaptive_ranking test_adaptive_discovery test_adaptive_evidence test_adaptive_semantics test_evidence_quality
+~~~
+
+All runs use the same expanded pool, five slots and equal weights among
+enabled usable features under 10E.2B. A = audio, M = motion intensity,
+C = continuity, J = joint activity. The JSON retains raw values, ranges,
+contributions, scores, exclusions and membership changes. Rank shift is
+run minus full (negative moves up). Spearman is Pearson on aligned average
+ranks for exact ties. Selection still uses the original deterministic
+tie break. Undefined correlations are null. No usable feature means
+abstention. Feature Pearson correlations use pairwise complete observations.
+
+Edited fixture results in descending order. The sixth anchor is excluded.
+Overlap counts shared selections with full.
+
+| Features | Selected seconds | Excluded | Overlap | Spearman |
+|---|---|---:|---:|---:|
+| A | 84, 170, 190, 146, 69 | 40 | 4 | .371 |
+| M C | 146, 190, 84, 40, 69 | 170 | 5 | .771 |
+| A M | 84, 190, 146, 40, 69 | 170 | 5 | 1 |
+| A M J | 84, 190, 146, 40, 170 | 69 | 4 | .943 |
+| A M C | 84, 190, 146, 40, 69 | 170 | 5 | 1 |
+| A M C J | 84, 190, 146, 40, 69 | 170 | 5 | 1 |
+
+The frozen spike-based selection was 40, 69, 84, 146, 170 chronologically.
+It never considered 190. A uses mean central activity across six candidates.
+All six variants place 190 ahead of 40 despite the earlier review preference.
+Removing all motion-related terms moves 170 from sixth to second and 40
+from fourth to sixth. Removing J alone or both C and J preserves full order.
+
+Raw Pearson r (six anchors each) was AM -.062, AC .129, AJ .409, MC .957,
+MJ .620 and CJ .812. Shared motion information may influence several terms.
+Five of six slots force at least four shared selections. These are sensitivity
+checks only. For 10F repeat frozen variants on independently annotated raw
+sessions, separating discovery coverage from ranking at fixed budget.
