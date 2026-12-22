@@ -264,3 +264,5 @@ The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) d
 [10E.2B experimental ranking](docs/adaptive_understanding_v1.md#10e2b-experimental-ranking) reports per-feature contributions for the full cached pool without changing exports.
 
 [10E.3A controlled ablations](docs/adaptive_understanding_v1.md#10e3a-controlled-ablations) compare six equal-weight feature subsets on one cached pool, separately from the frozen audio baseline.
+
+[10F.1 experimental boundaries](docs/adaptive_understanding_v1.md#10f1-experimental-boundaries) compares cached activity-based suggestions with fixed Shorts windows without exporting media.

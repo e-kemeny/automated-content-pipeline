@@ -623,3 +623,53 @@ MJ .620 and CJ .812. Shared motion information may influence several terms.
 Five of six slots force at least four shared selections. These are sensitivity
 checks only. For 10F repeat frozen variants on independently annotated raw
 sessions, separating discovery coverage from ranking at fixed budget.
+
+## 10F.1 experimental boundaries
+
+Run with a fresh output path. This replays cached ranking validation and
+keeps every ranked anchor. No media processing or production changes.
+
+~~~powershell
+python -B adaptive_boundaries.py output/adaptive_discovery_10b.json output/dev_tests/my_recording/dev_test_v1/dense.json output/adaptive_evidence_10c.json output/adaptive_semantics_10d.json output/adaptive_ranking_10e2b.json --output output/adaptive_boundaries_10f1.json
+python -B -m unittest test_adaptive_boundaries test_windows test_narrative_clip_boundaries test_adaptive_discovery test_adaptive_evidence test_adaptive_ranking test_ranking_ablation
+~~~
+
+Defaults fixed before the run (seconds): --minimum 8, --maximum 25,
+--lookback 15, --lookahead 10, --quiet 2. Use --audio-factor 1 and
+--motion-factor 1 to multiply each recording median. A second is active
+if either raw mean exceeds its threshold. From an active anchor scan each
+side independently for the nearest two consecutive complete quiet bins.
+Use their midpoint, preferring the closest scdet timestamp inside that
+half-open span (earlier on ties). A scene alone cannot trigger a cut.
+
+Reuse windows.build_candidate_windows for the fixed [-10,+5] reference.
+Fall back per side at gaps or absent quiet runs, both sides for missing
+or quiet anchors. Clamp targets to the search range and recording, then
+clamp duration, preserving start where possible and shifting to contain
+the anchor bin. Constraints take priority over quiet or fixed targets.
+Infeasible searches return no proposal. Invalid settings fail. Invalid
+upstream caches fail replay rather than receiving fabricated observations.
+
+Action denotes the contiguous active run containing the anchor, clipped
+to the proposal. Setup and payoff denote remaining leading and trailing
+time, possibly empty. These are heuristic partitions only. No Qwen, CLIP
+or ASR values drive cuts. The annotation-based expansion-only planner is
+unchanged. Overlaps are reported pairwise without merging or suppression.
+
+Edited fixture in saved rank order. All originals last 15 s. Deltas are
+seconds of context before / after, positive for additions.
+
+| Anchor | Original | Proposal | Length | Delta | Start / end reason |
+|---:|---|---|---:|---|---|
+| 84 | 74-89 | 80.45-89 | 8.55 | -6.45 / 0 | quiet scene / fixed |
+| 190 | 180-195 | 188-199 | 11 | -8 / +4 | quiet / quiet |
+| 146 | 136-151 | 144-152 | 8 | -8 / +1 | quiet / fixed extended to minimum |
+| 40 | 30-45 | 30-45 | 15 | 0 / 0 | fixed / fixed |
+| 69 | 59-74 | 64.067-74 | 9.933 | -5.067 / 0 | quiet scene / fixed |
+| 170 | 160-175 | 168-176 | 8 | -8 / +1 | quiet / quiet extended to minimum |
+
+No overlaps in either set. Fixed targets here indicate no qualifying run.
+At 170 the minimum moved the end from 174 to 176, outside the quiet span.
+All five changes removed lead-in. One-second bins cannot establish precise
+events, and shorter clips may lose setup. Compare both variants blindly
+on unedited sessions before drawing conclusions about completeness or pace.
