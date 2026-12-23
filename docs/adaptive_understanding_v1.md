@@ -673,3 +673,67 @@ At 170 the minimum moved the end from 174 to 176, outside the quiet span.
 All five changes removed lead-in. One-second bins cannot establish precise
 events, and shorter clips may lose setup. Compare both variants blindly
 on unedited sessions before drawing conclusions about completeness or pace.
+
+## 10F.2 blind boundary review
+
+From the repository root, reproduce with a fresh folder under output.
+The first command has already run locally. It reads JSON only.
+
+~~~powershell
+python -B blind_boundaries.py prepare output/adaptive_boundaries_10f1.json output/blind_10f2 --seed 1002
+python -B -m unittest test_blind_boundaries test_adaptive_boundaries test_gameplay_boundary_evaluation test_clip_boundary_experiment test_human_boundary_benchmark test_evidence_quality
+~~~
+
+Python Random(seed) shuffles the complete report then independently shuffles
+side assignments for differing windows. Keep private_key.json, seed, source,
+this methodology and all results away from reviewers. The private key retains
+the source claim, report digest, mapping and identical records. The review ID
+binds the form to the key. Summary and export reconstruct the key first.
+Use the original key and Python environment for reproducibility.
+
+The edited fixture has six anchors, one identical pair (40 s) kept only for
+audit and five eligible pairs. Mean planned adaptive minus fixed duration
+is -5.903 s. Duration is descriptive. Different lengths and prior familiarity
+can compromise blinding. No actual preferences or quality findings yet.
+
+### Coordinator commands for later
+
+Only export reads media. It checks source identity, stages ten neutral MP4s
+using the existing horizontal experiment encoder and requires a fresh clips
+directory. Keep the blank template and give each reviewer only a separate
+copy of review.json and the clips folder. Never share the parent directory.
+
+~~~powershell
+python -B blind_boundaries.py export output/adaptive_boundaries_10f1.json output/blind_10f2 videos/my_recording.mp4
+Copy-Item output/blind_10f2/review.json output/blind_10f2/responses.json
+# After collecting that reviewer's completed responses
+python -B blind_boundaries.py summary output/adaptive_boundaries_10f1.json output/blind_10f2 output/blind_10f2/responses.json
+~~~
+
+### Reviewer instructions (share this subsection only)
+
+Watch each pair in listed order, A then B. Rate each video independently
+before choosing a preference. Keep IDs, order and filenames intact. Edit
+only ratings, flags, preference and optional comments in your JSON copy.
+
+| Rating | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Setup | No context | Confusing opening | Enough to follow | Clear lead-in | Immediately clear and economical |
+| Action | Main action absent | Major part lost | Core visible | Minor cut only | Complete throughout |
+| Payoff | Outcome absent | Outcome mostly lost | Outcome inferable | Clear but rushed | Full natural resolution |
+| Pacing | Unwatchably slow or rushed | Frequent drag or jumps | Acceptable rhythm | One minor lull or rush | Consistently well timed |
+| Publishability | Discard | Major re-edit | Usable after edits | Minor polish | Publish as shown |
+
+Use true for each observed issue, false for checked and absent, null if
+unassessed. Use preference "A", "B", "tie" for equal merit or "uncertain"
+when unable to judge. Use null for unanswered fields. Length alone is
+neither a benefit nor a flaw.
+
+### Summary interpretation
+
+Responses count non-null preferences including uncertainty. Each paired
+criterion uses both available ratings independently of preference, reporting
+adaptive minus fixed with its own sample count. Failure means are positive
+fractions among assessed flags by variant. Identical pairs never enter these
+statistics. Summaries are private, per reviewer and exploratory. Independent
+unedited gameplay validation remains deferred.
