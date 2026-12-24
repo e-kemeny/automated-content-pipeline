@@ -737,3 +737,52 @@ adaptive minus fixed with its own sample count. Failure means are positive
 fractions among assessed flags by variant. Identical pairs never enter these
 statistics. Summaries are private, per reviewer and exploratory. Independent
 unedited gameplay validation remains deferred.
+
+## 10G.1 unified benchmark
+
+From the repository root, choose a fresh output name for each run.
+
+~~~powershell
+python -B adaptive_benchmark.py output --dense output/dev_tests/my_recording/dev_test_v1/dense.json --shared output/shared_analysis_v1.json --split development --key output/blind_10f2/private_key.json --responses output/blind_10f2/review.json --output output/adaptive_benchmark_10g1_repeat.json
+python -B -m unittest test_adaptive_benchmark test_evaluate_candidate_events test_evidence_quality test_ranking_ablation test_adaptive_ranking test_adaptive_boundaries test_blind_boundaries test_adaptive_discovery test_adaptive_evidence test_adaptive_semantics
+~~~
+
+The runner replays cached joins, default ranking, equal-weight ablations
+and default boundary planning. It checks canonical equality and input
+digests, not source bytes. It rejects mismatches and underfilled selections.
+No video or model access. The benchmark is private because it can unblind
+review results.
+
+- Discovery compares five frozen audio anchors with six expanded proposals
+  on edited BedWars. The extra anchor is 190 s. Neither has repeated times.
+- Ranking at K=5 preserves frozen chronological selection (40, 69, 84,
+  146, 170). No original full-pool rank is inferred. Expanded audio orders
+  84, 170, 190, 146, 69, 40. Audio plus motion and full both order 84,
+  190, 146, 40, 69, 170. All three retain four frozen selections.
+  The report includes 10E.3A comparisons against full including tie-aware
+  Spearman (expanded audio .371, two-feature 1).
+- Boundaries compare all six anchors independently of K. Positive context
+  deltas add footage. Five changed pairs average 5.903 s shorter. One
+  identical pair is excluded. The blank form supplies no quality judgments.
+- Performance records historical CPU stage times separately (ASR 39.98 s,
+  CLIP 92.65 s, language 541.50 s counted once). No end-to-end, benchmark
+  wall time, GPU or memory measurement was supplied. Optional --measurements
+  accepts JSON with semantics_sha256 (inputs.semantics) and runs, each with
+  device cpu or gpu, mode cached_aggregation or end_to_end, seconds and
+  optional peak_rss_bytes and peak_vram_bytes. These are external claims.
+
+For 10G.2 keep each unedited session in a separate folder with the same
+six artifact filenames listed in adaptive_benchmark.FILES plus .json.
+Supply its dense and shared paths. Assign development or held_out before
+review and maintain a separate session register. Never tune on held-out
+results. Add --review with a complete independent recording-review v1
+matching the source and split. Optional --key and --responses must match
+the same blind boundary plan. Omit both when unavailable.
+
+Each distinct certain event interval counts once regardless of rating.
+Reuse inclusive zero-tolerance one-to-one matching. Unmatched predictions
+inside already credited regions are duplicate hits. Missing, partial or
+no-certain-event reviews leave event metrics unavailable with reasons.
+Report discovery precision, recall and F1 separately from selected-set
+precision@5 and recall@5. Paired ratings use adaptive minus fixed.
+The edited fixture establishes reproducibility only.
