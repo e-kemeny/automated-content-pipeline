@@ -786,3 +786,44 @@ no-certain-event reviews leave event metrics unavailable with reasons.
 Report discovery precision, recall and F1 separately from selected-set
 precision@5 and recall@5. Paired ratings use adaptive minus fixed.
 The edited fixture establishes reproducibility only.
+
+## 10H.1 experimental hardware selection
+
+Run from the checkout with the intended interpreter. Omit --output for
+stdout only or choose a fresh filename in an existing directory. Keep the
+report local because it includes machine paths.
+
+~~~powershell
+python -B hardware_capabilities.py --device auto --output output/hardware_desktop_10h1.json
+python -B hardware_capabilities.py --device cpu --visual cuda
+python -B -m unittest test_hardware_capabilities test_gpu_check test_gpu_runtime_check test_deployment_check test_environment_check
+~~~
+
+--transcription, --visual, --language and --encoding override --device.
+CPU explicitly selects CPU. Auto requires NVIDIA hardware and driver,
+software prerequisites, reported support, an implemented adapter and
+a verified workload for that stage. Otherwise CPU is proposed even if
+CPU prerequisites are missing. Explicit cuda instead returns a null device,
+an error and nonzero exit. No CLI flag can assert verification. Production
+does not consume these recommendations.
+
+The report reuses gpu_check XML parsing and environment_check metadata.
+It queries PATH tools and the current interpreter independently of desktop
+private resources. Driver CUDA describes driver capability. Installed Torch
+and CTranslate2 are queried in bounded child processes for CUDA availability
+and visible CUDA device count respectively. Queries may load driver libraries
+but never request tensors or run models. Missing or failed probes leave
+support unknown. FFmpeg hardware-family names use encoder suffixes and
+can include software implementations. The list is not exhaustive.
+verified=null means untested.
+
+Faster-whisper accepts a device, CLIP can choose CUDA, the language adapter
+is CPU-only and both exporters use libx264. On the laptop, the RTX 5060 was
+visible but Torch reported no CUDA build, CTranslate2 was absent and NVENC
+was only advertised. All proposals were CPU.
+
+10H.2 should verify each intended workload separately with explicit approval,
+including transcription compute types, model outputs and encoder compatibility.
+Bind checks to stage, hardware, driver, executable and package versions.
+Invalidate on changes. Measure memory and timing separately. Arithmetic
+alone cannot certify a workload.
