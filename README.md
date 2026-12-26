@@ -272,3 +272,5 @@ The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) d
 [10G.1 unified benchmark](docs/adaptive_understanding_v1.md#10g1-unified-benchmark) compares cached discovery, selection, boundary and performance evidence while keeping unavailable human metrics explicit.
 
 Run `python -B hardware_capabilities.py` for [10H.1 experimental device recommendations](docs/adaptive_understanding_v1.md#10h1-experimental-hardware-selection). Detection does not verify workloads or change execution.
+
+[10H.2A isolated Windows GPU setup](docs/adaptive_understanding_v1.md#10h2a-isolated-windows-cuda-environment) pins a separate PyTorch CUDA environment for compatibility checks only.

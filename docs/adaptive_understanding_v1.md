@@ -827,3 +827,51 @@ including transcription compute types, model outputs and encoder compatibility.
 Bind checks to stage, hardware, driver, executable and package versions.
 Invalidate on changes. Measure memory and timing separately. Arithmetic
 alone cannot certify a workload.
+
+## 10H.2A isolated Windows CUDA environment
+
+Use standard CPython 3.14 AMD64. From the repository root in PowerShell,
+check python points to that installation. Use a fresh ignored environment.
+If the desktop already has .venv-gpu, preserve it and substitute
+.venv-gpu-10h2a throughout. Never install this over the production or
+previous desktop environment. Allow about 2.8 GB download plus disk
+space for extraction. Use a new report filename on repeat runs.
+
+~~~powershell
+python -c "import sys, platform; print(sys.executable,sys.version,platform.machine())"
+if (Test-Path .venv-gpu) { throw 'Choose a new environment name first' }
+python -m venv .venv-gpu
+.\.venv-gpu\Scripts\python.exe -B -m pip --isolated --disable-pip-version-check --require-virtualenv install --no-cache-dir --only-binary=:all: --index-url https://pypi.org/simple --progress-bar off -r requirements-gpu-10h2a.txt
+.\.venv-gpu\Scripts\python.exe -B -m pip check
+.\.venv-gpu\Scripts\python.exe -B -c "import torch,sys; print(sys.executable,torch.__version__,torch.version.cuda,torch.cuda.is_available(),torch.cuda.get_arch_list()); print(torch.cuda.get_device_name(0),torch.cuda.get_device_capability(0)) if torch.cuda.is_available() else None"
+New-Item -ItemType Directory -Force output | Out-Null
+.\.venv-gpu\Scripts\python.exe -B hardware_capabilities.py --output output/hardware_desktop_10h2a.json
+~~~
+
+The [PyTorch cu128 index](https://download.pytorch.org/whl/cu128/torch/)
+publishes the CPython 3.14 Windows x64 wheel and SHA-256. The manifest
+pins that URL and nine required Python dependencies from PyPI. pip comes
+from venv. No torchvision, torchaudio, ASR, Transformers or model downloads.
+The [2.11 architecture table](https://github.com/pytorch/pytorch/blob/v2.11.0/RELEASE.md)
+lists Blackwell 12.0 and Ampere 8.6 for CUDA 12.8.
+[NVIDIA device capabilities](https://developer.nvidia.com/cuda/gpus) place
+the 5060 at 12.0 and the 4090 at 8.9. [Ada compatibility](https://docs.nvidia.com/cuda/ada-compatibility-guide/index.html)
+allows 8.6 cubins on 8.9. [Driver compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)
+permits newer drivers to run older CUDA builds. The driver display does
+not select the wheel or establish the installed toolkit version.
+
+Keep this test pin separate from requirements-clip.txt and requirements-language.txt
+(torch 2.13.0) and multiframe torchvision. [CTranslate2 4.8.2](https://pypi.org/project/ctranslate2/4.8.2/#files)
+has a cp314 Windows x64 wheel. [faster-whisper 1.2.1](https://pypi.org/project/faster-whisper/1.2.1/)
+and [Transformers 4.57.6](https://pypi.org/project/transformers/4.57.6/)
+publish universal wheels. Their declared ranges overlap at tokenizers
+0.22.2 and huggingface-hub 0.36.2. This does not verify the full dependency
+closure. Faster-whisper specifies CUDA 12 cuBLAS and cuDNN 9 while the
+[CTranslate2 installation guide](https://opennmt.net/CTranslate2/installation.html)
+mentions cuDNN 8 for convolution. Verify exact wheel DLL resolution and
+architecture separately before combining environments. Do not assume
+Torch private DLLs serve other packages.
+
+10H.2B should verify small device arithmetic, synchronization and comparison
+against CPU on each machine with approval. Check workload compatibility
+separately before changing device policy. No operational or speed claim.
