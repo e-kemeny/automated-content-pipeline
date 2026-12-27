@@ -274,3 +274,5 @@ The [10A architecture and evaluation guide](docs/adaptive_understanding_v1.md) d
 Run `python -B hardware_capabilities.py` for [10H.1 experimental device recommendations](docs/adaptive_understanding_v1.md#10h1-experimental-hardware-selection). Detection does not verify workloads or change execution.
 
 [10H.2A isolated Windows GPU setup](docs/adaptive_understanding_v1.md#10h2a-isolated-windows-cuda-environment) pins a separate PyTorch CUDA environment for compatibility checks only.
+
+[10H.2B bounded CUDA verification](docs/adaptive_understanding_v1.md#10h2b-bounded-cuda-verification) adds optional FP32 correctness and synthetic timing checks. Production device selection stays unchanged.

@@ -875,3 +875,62 @@ Torch private DLLs serve other packages.
 10H.2B should verify small device arithmetic, synchronization and comparison
 against CPU on each machine with approval. Check workload compatibility
 separately before changing device policy. No operational or speed claim.
+
+## 10H.2B bounded CUDA verification
+
+Use a fresh ignored report path. Run one command for the intended machine
+from the checkout with the 10H.2A environment. The example desktop uses
+the parallel environment name to preserve its earlier installation.
+
+~~~powershell
+# Laptop
+.\.venv-gpu\Scripts\python.exe -B gpu_runtime_check.py --verify-report output/gpu_verification_10h2b.json
+# RTX 4090 desktop (pending)
+.\.venv-gpu-10h2a\Scripts\python.exe -B gpu_runtime_check.py --device cuda:0 --verify-report output/gpu_verification_4090_10h2b.json
+# Original interpreter, mocked regression tests
+python -B -m unittest test_cuda_verification test_gpu_runtime_check test_hardware_capabilities test_deployment_check test_gpu_check test_environment_check
+~~~
+
+Default tiny arithmetic and --check-only retain their earlier meanings.
+--verify-report is exclusive with --check-only. It requires a compatible
+compiled SM and at least 512 MiB free before each size. Failed verification
+returns nonzero. Inspect status and error before using any measurements.
+No CPU fallback. Use a dedicated process because precision and thread
+settings apply to that process. No models, inference or media.
+
+Two square FP32 inputs per size come from a CPU generator seeded by the
+side length, uniform in [-0.5, 0.5). Check device placement, both transfers,
+addition, multiplication, row sums, mean and matmul. Compare finite results
+elementwise with abs(GPU-CPU) <= 1e-4 + 1e-4 * abs(CPU). Highest FP32
+matmul precision disables TF32. Two warmups and seven timed repetitions
+per operation use median wall milliseconds with CUDA synchronization on
+both sides. GPU compute includes dispatch and result allocation with inputs
+resident. Upload copies both inputs and download copies one output.
+Inclusive independently times upload, matmul and download. Ratios divide
+CPU matmul median by the corresponding GPU median.
+
+### Laptop sample
+
+Windows 11, Ryzen 9 270 (4 intra-op, 8 inter-op threads), RTX 5060 Laptop
+GPU (12.0), driver 621.40, Python 3.14.0 and torch 2.11.0+cu128.
+All 28 checks passed. Matmul max/mean absolute error by size below.
+
+| N | CPU ms | GPU ms | Upload ms | Download ms | Inclusive ms | Compute x | Inclusive x | Max / mean error |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 256 | 0.3140 | 0.1061 | 0.4520 | 0.2374 | 0.8262 | 2.96 | 0.38 | 2.38e-6 / 2.03e-7 |
+| 512 | 1.5522 | 0.0872 | 1.3764 | 0.6964 | 2.5079 | 17.80 | 0.62 | 3.34e-6 / 3.11e-7 |
+| 1024 | 12.1856 | 0.3840 | 4.8987 | 2.5011 | 8.2289 | 31.73 | 1.48 | 5.96e-6 / 6.29e-7 |
+| 2048 | 118.4959 | 4.1617 | 9.8296 | 4.9115 | 7.4458 | 28.47 | 15.91 | 4.39e-5 / 2.25e-6 |
+
+Row sums reached 7.63e-6 maximum absolute error. Other non-matmul
+checks had zero observed error. PyTorch peak allocated/reserved memory
+was 104.125/126 MiB. CUDA device-wide free memory was 7385120768 bytes
+of 8518369280 before workloads and 7219445760 afterward. Device snapshots
+include other usage and cannot measure process peaks.
+
+At 2048 the inclusive median was below the isolated upload median.
+Separate runs are variable and non-additive. Repeat under controlled
+conditions before interpreting ratios. These are synthetic timings only.
+10H.2C should repeat on the desktop, examine timing stability and define
+separate approved workload checks. Generic arithmetic never verifies
+transcription, CLIP, language or NVENC or enables production acceleration.
