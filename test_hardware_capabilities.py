@@ -83,3 +83,32 @@ class HardwareTests(unittest.TestCase):
         self.assertEqual(hw.main(["--visual", "cuda"]), 1)
         self.assertIn("Verify a representative visual workload", output.call_args.args[0])
         self.assertEqual(hw.main(["--device", "cpu"]), 0)
+
+
+class TranscriptionTests(unittest.TestCase):
+    @patch("hardware_capabilities.query", return_value='{"verified": true}')
+    def test_reject_operational_claim(self, query):
+        self.assertIn("error", hw.probe_transcription())
+
+    @patch("hardware_capabilities.query", side_effect=subprocess.TimeoutExpired("probe", 15))
+    def test_probe_timeout(self, query):
+        self.assertFalse(hw.probe_transcription()["verified"])
+
+    @patch("importlib.metadata.distributions", return_value=[])
+    @patch("importlib.metadata.distribution")
+    @patch("ctypes.WinDLL", create=True)
+    def test_enumeration_without_models(self, dll, dist, packages):
+        from unittest.mock import Mock
+        backend = Mock()
+        backend.get_cuda_device_count.return_value = 1
+        backend.get_supported_compute_types.return_value = {"int8_float16", "float16"}
+        with patch.dict("sys.modules", ctranslate2=backend, faster_whisper=Mock()):
+            result = hw.transcription_details()
+            self.assertEqual(result["compute_types"], [["float16", "int8_float16"]])
+            self.assertFalse(result["verified"])
+            backend.get_cuda_device_count.return_value = 0
+            dll.side_effect = OSError("missing")
+            result = hw.transcription_details()
+            self.assertEqual(result["compute_types"], [])
+            self.assertFalse(result["libraries"]["cublas64_12"]["loaded"])
+            backend.get_supported_compute_types.assert_called_once_with("cuda", 0)

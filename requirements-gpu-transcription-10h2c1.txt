@@ -1,0 +1,19 @@
+# Additions to requirements-gpu-10h2a.txt for Windows AMD64 CPython 3.14
+faster-whisper==1.2.1
+ctranslate2==4.8.2
+av==16.1.0
+onnxruntime==1.31.0
+huggingface-hub==0.36.2
+tokenizers==0.22.2
+numpy==2.5.3
+certifi==2026.7.22
+charset-normalizer==3.5.2
+colorama==0.4.6
+flatbuffers==25.12.19
+idna==3.20
+packaging==26.3
+protobuf==7.36.2
+PyYAML==6.0.3
+requests==2.34.2
+tqdm==4.70.1
+urllib3==2.8.0

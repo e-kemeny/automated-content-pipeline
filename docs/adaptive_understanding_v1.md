@@ -934,3 +934,63 @@ conditions before interpreting ratios. These are synthetic timings only.
 10H.2C should repeat on the desktop, examine timing stability and define
 separate approved workload checks. Generic arithmetic never verifies
 transcription, CLIP, language or NVENC or enables production acceleration.
+
+### 10H.2C.1 Transcription environment
+
+Windows AMD64, standard CPython 3.14. On a fresh RTX 4090 machine run from
+the repository root in PowerShell. Skip the first three lines for an already
+verified 10H.2A environment and set $gpu to the same relative path.
+Use new report names on every retry. Keep the venv and reports local.
+
+```powershell
+py -3.14 -m venv .venv-gpu
+$gpu = '.\.venv-gpu\Scripts\python.exe'
+& $gpu -m pip --isolated --require-virtualenv install --only-binary=:all: --index-url https://pypi.org/simple -r requirements-gpu-10h2a.txt
+New-Item -ItemType Directory -Force output | Out-Null
+& $gpu -m pip list --format=json | Out-File -Encoding utf8 -NoClobber output/before_desktop.json
+& $gpu -m pip --isolated --require-virtualenv install --only-binary=:all: --index-url https://pypi.org/simple -r requirements-gpu-transcription-10h2c1.txt
+& $gpu -m pip check
+& $gpu hardware_capabilities.py --transcription-details --output output/transcription_desktop.json
+& $gpu gpu_runtime_check.py --verify-report output/cuda_desktop.json
+```
+
+The base manifest pins the official PyTorch cu128 wheel by digest.
+[CT2 4.8.2](https://pypi.org/project/ctranslate2/4.8.2/#files) provides
+cp314-win_amd64. [faster-whisper 1.2.1](https://pypi.org/project/faster-whisper/1.2.1/)
+is pure Python and specifies CUDA 12 cuBLAS and cuDNN 9 for recent CT2.
+The older cuDNN 8 guidance in the [installation guide](https://opennmt.net/CTranslate2/installation.html)
+does not match this Windows wheel. The optional child probe holds absolute
+WinDLL handles for Torch's CUDA 12 runtime, cuBLAS Lt and cuBLAS, then
+CT2's cuDNN 9.10.2. No PATH edits. Keep Torch workloads separate because
+Torch ships a different cuDNN 9 build. Lazy component resolution remains untested.
+
+[NVIDIA architectures](https://developer.nvidia.com/cuda/gpus) and the
+[cuDNN matrix](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.10.2/reference/support-matrix.html)
+cover Ada 8.9 and Blackwell 12.0 with CUDA 12.8. Check the actual CT2 wheel
+on each machine. FP32, FP16, INT8 with FP16 or FP32 are [candidate types](https://opennmt.net/CTranslate2/quantization.html).
+Use the per-device query before choosing any of them.
+
+**Initial hardware availability incident.** On Python 3.14.0 the laptop added
+18 wheels (85,114,937 bytes). Both imports, four DLL loads and pip check passed.
+Windows reported `CM_PROB_PHANTOM` for the RTX 5060 Laptop with only Radeon
+active. CT2 detected zero devices and the PyTorch check stopped before
+arithmetic. The cause remains unconfirmed.
+
+**Successful manual retry.** After NVIDIA availability was restored,
+`output/transcription_retry.json` recorded one NVIDIA GeForce RTX 5060 Laptop GPU
+with driver 621.47 (driver-reported CUDA 13.5). PyTorch reported CUDA available.
+The CUDA 12 runtime, cuBLAS, cuBLAS Lt and cuDNN 9 loaded successfully.
+CTranslate2 detected one CUDA device and reported seven supported compute types:
+`bfloat16`, `float16`, `float32`, `int8`, `int8_bfloat16`, `int8_float16` and
+`int8_float32`.
+
+`output/cuda_retry.json` confirmed PyTorch 2.11.0+cu128 (CUDA build 12.8)
+was preserved. All 28 synthetic correctness checks passed on `cuda:0`
+(compute capability 12.0) across sizes 256, 512, 1024 and 2048.
+
+**10H.2C.2.** GPU transcription remains unverified. Run a separate offline
+model test with explicit CUDA and no CPU fallback. The existing Systran
+faster-whisper-small.en snapshot d1d751a5f8271d482d14ca55d9e2deeebbae577f
+has model.bin, config, tokenizer and vocabulary present. Validate load and
+compare English segment timestamps/text against CPU INT8 using beam 5,
+VAD and temperature 0. No model was loaded here.

@@ -276,3 +276,10 @@ Run `python -B hardware_capabilities.py` for [10H.1 experimental device recommen
 [10H.2A isolated Windows GPU setup](docs/adaptive_understanding_v1.md#10h2a-isolated-windows-cuda-environment) pins a separate PyTorch CUDA environment for compatibility checks only.
 
 [10H.2B bounded CUDA verification](docs/adaptive_understanding_v1.md#10h2b-bounded-cuda-verification) adds optional FP32 correctness and synthetic timing checks. Production device selection stays unchanged.
+
+### GPU transcription preflight (10H.2C.1)
+
+See [isolated setup and retry commands](docs/adaptive_understanding_v1.md#10h2c1-transcription-environment).
+The RTX 5060 Laptop passed all 28 PyTorch CUDA checks after GPU availability
+was restored. CTranslate2 detected one device and reported seven compute types.
+Actual GPU transcription remains unverified. Production transcription remains CPU INT8.

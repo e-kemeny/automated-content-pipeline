@@ -127,14 +127,67 @@ def detect(preference="auto", overrides=None):
                              "Driver CUDA, backend visibility and encoder listings are separate claims."])
 
 
+def transcription_details():
+    """Windows wheel diagnostics in a disposable process. No model construction."""
+    import ctypes
+    from importlib.metadata import distribution, distributions
+
+    info = dict(packages={d.name: d.version for d in distributions()}, libraries={},
+                imports={}, compute_types=None, verified=False,
+                limitation="DLL loading and enumeration do not exercise model kernels.")
+    handles = []
+    for package, names in (
+        ("torch", ("cudart64_12", "cublasLt64_12", "cublas64_12")),
+        ("ctranslate2", ("cudnn64_9",)),
+    ):
+        for name in names:
+            try:
+                folder = "torch/lib" if package == "torch" else package
+                path = distribution(package).locate_file(f"{folder}/{name}.dll")
+                handles.append(ctypes.WinDLL(str(path)))
+                info["libraries"][name] = dict(loaded=True, path=str(path))
+            except (OSError, ImportError, AttributeError) as exc:
+                info["libraries"][name] = dict(loaded=False, error=str(exc))
+    for name in ("ctranslate2", "faster_whisper"):
+        try:
+            module = __import__(name)
+            info["imports"][name] = True
+            if name == "ctranslate2":
+                count = module.get_cuda_device_count()
+                info["device_count"] = count
+                info["compute_types"] = [
+                    sorted(module.get_supported_compute_types("cuda", i)) for i in range(count)
+                ]
+        except Exception as exc:
+            info["imports"].setdefault(name, False)
+            info[name + "_error"] = str(exc)
+    return info
+
+
+def probe_transcription():
+    code = (f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); "
+            "from hardware_capabilities import transcription_details as probe; "
+            "import json; print(json.dumps(probe()))")
+    try:
+        data = json.loads(query([sys.executable, "-B", "-c", code]))
+        if not isinstance(data, dict) or data.get("verified") is not False:
+            raise ValueError("Unexpected transcription report")
+        return data
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return dict(verified=False, error=type(exc).__name__)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", choices=PREFERENCES, default="auto")
     for stage in REQUIRED:
         parser.add_argument("--"+stage, choices=PREFERENCES)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--transcription-details", action="store_true")
     args = parser.parse_args(argv)
     report = detect(args.device, {s: vars(args)[s] for s in REQUIRED if vars(args)[s]})
+    if args.transcription_details:
+        report["transcription_environment"] = probe_transcription()
     text = json.dumps(report, indent=2, sort_keys=True, allow_nan=False)
     if args.output:
         try:
