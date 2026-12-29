@@ -988,9 +988,79 @@ CTranslate2 detected one CUDA device and reported seven supported compute types:
 was preserved. All 28 synthetic correctness checks passed on `cuda:0`
 (compute capability 12.0) across sizes 256, 512, 1024 and 2048.
 
-**10H.2C.2.** GPU transcription remains unverified. Run a separate offline
-model test with explicit CUDA and no CPU fallback. The existing Systran
-faster-whisper-small.en snapshot d1d751a5f8271d482d14ca55d9e2deeebbae577f
-has model.bin, config, tokenizer and vocabulary present. Validate load and
-compare English segment timestamps/text against CPU INT8 using beam 5,
-VAD and temperature 0. No model was loaded here.
+### 10H.2C.2 Offline transcription benchmark
+
+From the repository root on Windows, use the verified 10H.2C.1 environment.
+For an RTX 4090 repeat, recreate that environment with the pinned manifests
+above. Supply the identical videos/my_recording.mp4, output/shared_analysis_v1.json
+and local output/transcription_models/models--Systran--faster-whisper-small.en/snapshots/d1d751a5f8271d482d14ca55d9e2deeebbae577f
+directory (config.json, model.bin, tokenizer.json and vocabulary.txt).
+Check the active GPU, power cap, CT2 device 0 compute types and CUDA arithmetic
+on that machine first. Use a fresh output name for every run.
+
+```powershell
+$gpu = '.\.venv-gpu\Scripts\python.exe'
+nvidia-smi
+& $gpu -B hardware_capabilities.py --transcription-details
+& $gpu -B gpu_runtime_check.py --verify-report output/cuda_prebench_desktop.json
+& $gpu -B transcription_benchmark.py --output output/transcription_benchmark_desktop.json
+```
+
+Laptop command: `.\.venv-gpu\Scripts\python.exe -B transcription_benchmark.py`.
+The default report output/transcription_benchmark_10h2c2.json references nine
+transcripts in its sibling directory with the suffix _runs. The runner checks the
+recording SHA-256 and model revision against saved ASR provenance and pins
+the local weights digest. Additional model file hashes are recorded for comparison.
+Only use trusted local files. Offline loading bypasses the production download helper.
+
+One FFmpeg mono 16 kHz extraction and WAV decode supplies all trials.
+Fixed serial order below, four CPU threads, one model worker, device 0,
+English transcription, beam 5, temperature 0, VAD on, word timestamps off.
+Each loaded model first transcribes the opening 30 seconds. CUDA FP32 must
+produce validated speech before full trials. Each timed call includes VAD
+and complete generation. Exclude imports, model setup, warm-up, validation,
+serialization and cleanup from inference. Stage totals add shared preparation
+once and one initialization to three timed calls per configuration. These
+are component sums, not cold-start wall times. Sampling and fixed order
+may introduce overhead and thermal bias. The historical CPU INT8 time
+included setup and other work and is excluded from speedups.
+
+#### Recorded laptop results
+
+RTX 5060 Laptop, driver 621.47, WDDM, AC connected, 90 W reported cap.
+Python 3.14.0, faster-whisper 1.2.1 and CTranslate2 4.8.2. The shared
+231.4333125 s PCM input took 0.245 s to prepare. CT2 confirmed requested
+placement and precision before and after inference. All three warm-ups
+produced five segments each. Each full run produced 17 valid chronological
+segments, identical within each configuration. An earlier attempt finished
+generation but could not serialize the infinite VAD limit. Its transcripts
+remain separate. The table uses only the complete retry with the unchanged
+limit represented as `unbounded`.
+
+| Backend | Init s | Inference s in order | Median s | Stage total s | Speedup | Reduction | RTF | Audio s/s |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| CUDA FP32 | 0.842 | 3.895, 3.939, 3.912 | 3.912 | 12.832 | 6.44x | 84.48% | 0.01690 | 59.16 |
+| CPU FP32 | 0.621 | 25.809, 25.200, 24.889 | 25.200 | 76.765 | 1x | 0% | 0.10889 | 9.18 |
+| CUDA FP16 | 0.622 | 3.104, 3.087, 3.088 | 3.088 | 10.147 | 8.16x | 87.75% | 0.01334 | 74.95 |
+
+Speedup divides fresh CPU median by each median. RTF divides median by PCM
+duration. NVIDIA-SMI device MiB before / loaded / highest sampled / after
+cleanup were 0 / 1212 / 1416 / 104 for CUDA FP32, 104 throughout CPU and
+104 / 680 / 754 / 114 for CUDA FP16. Windows process working set sampled
+maxima were 689, 1768 and 1004 MiB respectively. Polling waits 400 ms after
+each reading and can miss peaks. WDDM device totals include other processes
+and retained allocations. No per-process GPU attribution or allocator peaks.
+
+Compare each GPU run to CPU run one. Case-fold and tokenize Unicode letters
+and digits, splitting punctuation and underscores. Word Levenshtein edits
+divided by CPU words were 0/340 for FP32 and 1/340 for FP16 ("hello sir"
+versus "hello star" at 162.93–183.65 s). Align exact normalized segments
+in order with SequenceMatcher, excluding repeated or empty strings. All
+17 FP32 and 16 FP16 matched segments had zero start and end shifts. The
+changed FP16 segment and its CPU counterpart remain unmatched by that rule.
+No missing outputs or invalid timestamps. CPU agreement cannot establish
+accuracy without an independent transcript.
+
+Prefer FP16 for further throughput experiments, retaining FP32 as the
+agreement reference. Results cover this edited recording and machine only.
+No automatic GPU selection, RTX 4090 verification or production changes.

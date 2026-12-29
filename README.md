@@ -282,4 +282,9 @@ Run `python -B hardware_capabilities.py` for [10H.1 experimental device recommen
 See [isolated setup and retry commands](docs/adaptive_understanding_v1.md#10h2c1-transcription-environment).
 The RTX 5060 Laptop passed all 28 PyTorch CUDA checks after GPU availability
 was restored. CTranslate2 detected one device and reported seven compute types.
-Actual GPU transcription remains unverified. Production transcription remains CPU INT8.
+The [10H.2C.2 offline benchmark](docs/adaptive_understanding_v1.md#10h2c2-offline-transcription-benchmark)
+subsequently verified small.en on this laptop. Run
+`.\.venv-gpu\Scripts\python.exe -B transcription_benchmark.py --output output/asr_repeat.json`
+after preparing the documented local inputs. Median inference for one recording
+was 25.200 s CPU FP32, 3.912 s CUDA FP32 and 3.088 s CUDA FP16.
+FP16 differed by one normalized word from CPU. Production remains CPU INT8.
