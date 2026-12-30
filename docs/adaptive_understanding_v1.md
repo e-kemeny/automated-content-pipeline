@@ -1064,3 +1064,82 @@ accuracy without an independent transcript.
 Prefer FP16 for further throughput experiments, retaining FP32 as the
 agreement reference. Results cover this edited recording and machine only.
 No automatic GPU selection, RTX 4090 verification or production changes.
+
+### 10H.2D Offline CLIP benchmark
+
+From the repository root on Windows AMD64, start with the verified 10H.2C.1
+environment above. PyPI provides a universal Transformers wheel, cp314 Pillow
+and regex, and cp310-abi3 safetensors for CPython 3.14. The additive manifest
+pins hashes for those four wheels (19,870,562 bytes). No torchvision needed.
+For the RTX 4090 repeat, recreate the pinned environment on that machine,
+check GPU visibility and use fresh output names. Supply the same
+`videos/my_recording.mp4`, `output/clip_semantic_timeline.json`,
+`output/clip_frames/000001.png` through `000232.png` and trusted local
+`output/clip_model_cache/models--openai--clip-vit-base-patch32/snapshots/3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268/`.
+FFmpeg and ffprobe must be available. Run each command only after the preceding check succeeds.
+
+```powershell
+$gpu = '.\.venv-gpu\Scripts\python.exe'
+nvidia-smi
+& $gpu -m pip --isolated --disable-pip-version-check --require-virtualenv install --no-cache-dir --only-binary=:all: --no-deps --require-hashes --index-url https://pypi.org/simple -r requirements-gpu-visual-10h2d.txt
+& $gpu -m pip check
+& $gpu -B hardware_capabilities.py --transcription-details
+& $gpu -B gpu_runtime_check.py --verify-report output/cuda_visual_desktop.json
+& $gpu -B visual_benchmark.py --output output/clip_desktop.json
+```
+
+Laptop run: `.\.venv-gpu\Scripts\python.exe -B visual_benchmark.py`.
+The default output/visual_benchmark_10h2d.json stores configuration, RGB and
+snapshot hashes, actual timings, memory bytes and disagreements. Its sibling
+directory stores first-trial observations. All repeats returned identical
+rows within each configuration. Use a new filename and unused sibling directory.
+
+The source digest and 0–231 s grid match the frozen timeline. Each cached
+PNG's RGB bytes matched the source decoded with `fps=1:start_time=0:round=up`.
+That verification pass is excluded. Shared costs were PNG decode 6.738 s,
+slow RGB processor (224 px center crop and snapshot normalization) 4.529 s,
+and processor setup/tokenization 0.146 s. The historical 92.65 s included
+source extraction and repeated text processing and is unsuitable for speedups.
+
+Both CUDA precisions passed two batch-one frames against the direct model
+forward with exact logits before measurements. Check placement, dtype and
+finite 512-dimensional normalized embeddings. Compute the seven frozen
+text embeddings once per trial since the prompts are invariant in eval mode.
+Use the same projected L2 normalization, scaled text-image dot products and
+semantic_clip softmax/tie ordering on every device. Four CPU threads,
+inference mode, highest FP32 matmul precision, TF32 disabled. Serial order
+below, one batch warm-up then three full trials each. Batch 16 ends with 8.
+Synchronize CUDA around each timed operation. Image includes normalization.
+Stage sums shared costs, one measured model initialization and per-trial input
+transfer/cast, text, image, similarity and CPU result materialization.
+This estimates one complete cached-input pass. Excludes warm-up, validation,
+memory polling, report writes and cleanup. Shared costs and initialization
+were measured once, so ranges reflect trial variation only.
+
+RTX 5060 Laptop, 8151 MiB, driver 621.47, AC, 90 W reported at execution.
+Medians below. Speedups use the matching fresh CPU median. Top-3 requires
+the same unordered set. Memory columns are MiB.
+
+| Device / batch | Image s | FPS | Image gain | Stage s | Stage gain | Top-1 / top-3 vs CPU (232) | Sampled device | Torch allocated / reserved peaks |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| CPU FP32 1 | 10.853 | 21.4 | 1x | 22.424 | 1x | 232 / 232 | — | — |
+| CUDA FP32 1 | 1.222 | 189.9 | 8.88x | 13.262 | 1.69x | 232 / 232 | 1749 | 592 / 634 |
+| CUDA FP16 1 | 1.208 | 192.1 | 8.99x | 12.987 | 1.73x | 227 / 229 | 1435 | 310 / 320 |
+| CUDA FP16 4 | 0.283 | 820.0 | 38.36x | 12.032 | 1.86x | 226 / 229 | 1435 | 316 / 320 |
+| CUDA FP16 8 | 0.142 | 1636.8 | 76.57x | 11.892 | 1.89x | 228 / 230 | 1459 | 320 / 344 |
+| CUDA FP16 16 | 0.104 | 2231.7 | 104.40x | 11.844 | 1.89x | 227 / 228 | 1459 | 332 / 344 |
+
+Device-wide usage sampled after each batch includes other allocations and
+can miss peaks. PyTorch allocator peaks reset after warm-up. Device usage
+returned to about 1137 MiB after each cleanup. A 3 GiB free-memory guard
+precedes CUDA model initialization. No batch 32 trial.
+
+FP32 maximum logit error was 0.0000496. FP16 batch one reached 0.05018
+(mean 0.01272), with minimum image cosine 0.9999917. At 11 s CPU favored
+victory by 0.02734 while FP16 tied and selected death by prompt order.
+FP16 batches 4/8/16 matched batch-one winners on 231/229/230 frames and
+top-three sets on 232/231/231. Try batch 4 for throughput with low allocator
+usage and stable FP16 results. Batch 16 saved only 0.188 s inclusive over 4.
+Keep FP32 batch one for CPU agreement. No independent labels establish
+event accuracy. One edited recording and fixed trial order limit conclusions.
+No desktop GPU result or production device selection follows from this run.

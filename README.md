@@ -288,3 +288,11 @@ subsequently verified small.en on this laptop. Run
 after preparing the documented local inputs. Median inference for one recording
 was 25.200 s CPU FP32, 3.912 s CUDA FP32 and 3.088 s CUDA FP16.
 FP16 differed by one normalized word from CPU. Production remains CPU INT8.
+
+### Offline GPU CLIP benchmark (10H.2D)
+
+After [isolated setup](docs/adaptive_understanding_v1.md#10h2d-offline-clip-benchmark),
+run `.\.venv-gpu\Scripts\python.exe -B visual_benchmark.py --output output/clip_repeat.json`.
+On the RTX 5060 Laptop, CUDA FP32 matched all 232 CPU prompt winners.
+FP16 batch 4 is a throughput experiment (12.032 s inclusive versus CPU
+22.424 s). Prompt agreement measures consistency only. Production is unchanged.
