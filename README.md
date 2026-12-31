@@ -296,3 +296,12 @@ run `.\.venv-gpu\Scripts\python.exe -B visual_benchmark.py --output output/clip_
 On the RTX 5060 Laptop, CUDA FP32 matched all 232 CPU prompt winners.
 FP16 batch 4 is a throughput experiment (12.032 s inclusive versus CPU
 22.424 s). Prompt agreement measures consistency only. Production is unchanged.
+
+### Offline GPU Qwen benchmark (10H.2E)
+
+After [isolated setup](docs/adaptive_understanding_v1.md#10h2e-offline-qwen-benchmark),
+run `.\.venv-gpu\Scripts\python.exe -B language_benchmark.py --output output/qwen_repeat.json`.
+On the RTX 5060 Laptop, CUDA FP16 scored 19 segments in 27.783 s
+(median of three) versus 322.310 s for one CPU FP32 trial. Generated tokens
+matched exactly. The same score vector still occurred 13 times. Semantic
+quality remains unverified and production settings are unchanged.

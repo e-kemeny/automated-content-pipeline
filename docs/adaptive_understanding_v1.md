@@ -1143,3 +1143,81 @@ usage and stable FP16 results. Batch 16 saved only 0.188 s inclusive over 4.
 Keep FP32 batch one for CPU agreement. No independent labels establish
 event accuracy. One edited recording and fixed trial order limit conclusions.
 No desktop GPU result or production device selection follows from this run.
+
+### 10H.2E Offline Qwen benchmark
+
+From the repository root on the RTX 4090 desktop, reproduce the pinned Windows
+AMD64 3.14 environment through 10H.2D. Bring the same
+`output/shared_analysis_v1.json` and trusted local directory
+`output/language_model_cache/models--Qwen--Qwen2.5-1.5B-Instruct/snapshots/989aa7980e4cf806f80c7fef2b1adb7bc71aa306/`
+(config, generation config, tokenizer JSON files, merges, vocab and model.safetensors).
+No extra attention package or model download is required. Verify CUDA first.
+Choose fresh filenames for each run.
+
+```powershell
+$gpu = '.\.venv-gpu\Scripts\python.exe'
+nvidia-smi
+& $gpu -m pip check
+& $gpu -B hardware_capabilities.py --transcription-details
+& $gpu -B gpu_runtime_check.py --verify-report output/cuda_language_desktop.json
+& $gpu -B language_benchmark.py --output output/language_desktop.json
+```
+
+Laptop invocation: `.\.venv-gpu\Scripts\python.exe -B language_benchmark.py`.
+See output/language_benchmark_10h2e.json and its same-stem directory for
+run summaries and per-segment text, token IDs, timing and strict parse results.
+The runner checks the saved transcript/contract signature, hashes snapshot
+files and checks the weight digest. It uses the original 19 segments with
+previous/next context, language-v1 system prompt, standard Qwen chat template
+and generation prompt, no truncation or padding, 4096 input limit, at most
+160 new tokens and EOS as pad. Greedy decoding overrides the snapshot's
+sampling default. Transformers warns about inactive temperature, top-p
+and top-k settings. No repair, scoring changes or reranking.
+
+Qwen/Qwen2.5-1.5B-Instruct stores 1,543,714,304 parameters as BF16.
+Budget batch one for weights plus two KV tensors across 28 layers, two
+KV heads, head width 128 and up to 4256 tokens, plus a conservative
+1280 MiB allowance for activations, buffers and runtime overhead.
+The guard checks free memory after CUDA initialization and again before
+model load. The allowance is an estimate, not a guarantee.
+
+Four CPU threads, highest matmul precision, TF32 disabled. Run serially
+in FP16 CUDA, optional FP32 CUDA, CPU FP32 order. Each configuration loads
+once and warms up on the first two segments, requiring valid scores before
+the full workload. Use evaluation and inference mode. Generation includes
+prefill and complete autoregressive decode with explicit CUDA synchronization.
+Stage sums one tokenizer/model initialization and 19 prompt, transfer,
+generation, result copy, text decode and parse intervals per trial. Excludes
+warm-up, imports, identity checks, file I/O for results and cleanup.
+GPU trials reuse the same initialization measurement. Segment latency
+excludes initialization. Compare GPU medians with one fresh CPU trial,
+not the historical 541.50 s. Device-wide samples every ~200 ms can miss
+peaks and include other programs. PyTorch allocator peaks reset after warm-up.
+
+#### Laptop results
+
+RTX 5060 Laptop, 8151 MiB, driver 621.47, AC, 90 W reported during the
+benchmark. Python 3.14.0, PyTorch 2.11.0+cu128, Transformers 4.57.6,
+native SDPA on both devices. CUDA had 7043 MiB free after initialization.
+FP32 required an estimated 7402 MiB (5889 weights, 233 KV, 1280 reserve),
+so it was skipped. FP16 required 4341 MiB (2944, 116, 1280 before rounding).
+
+| Configuration | Tokenizer / model s | Generation s | Generated tokens/s | Stage s | Median segment s (range) |
+|---|---:|---:|---:|---:|---:|
+| CUDA FP16, three trials | 0.235 / 3.139 | 24.382, 24.266, 24.491 | 34.53 median | 27.783, 27.665, 27.889 | 1.275 (1.241–1.486) |
+| CPU FP32, one trial | 0.198 / 5.671 | 316.408 | 2.66 | 322.310 | 16.413 (16.123–18.606) |
+
+Each trial consumed 6474 input tokens and generated 842. Median GPU generation
+was 12.98x faster (92.29% less time), stage 11.60x (91.38% less time).
+Device-wide MiB before load / loaded / sampled maximum / cleanup:
+1081 / 4215 / 4299 / 1137. Torch peak allocated / reserved: 2994 / 3184 MiB.
+
+All 76 measured responses passed strict parsing. Every GPU trial matched
+all 19 CPU token sequences and vectors. All four dimensions had zero mean
+and maximum absolute differences. Seven distinct vectors occurred per trial.
+The same relevance/humor/reaction/narrative_context vector (0.9, 0.2, 0.7, 0.8)
+occurred 13/19 times, reproducing the historical concentration. Matching
+responses cannot establish identical internal logits or semantic accuracy.
+Use CUDA FP16 batch one for further experiments on this hardware. Larger
+batches, RTX 4090 results and independent judgments remain open. One edited
+video and one CPU timing limit generalization. No production activation.
