@@ -305,3 +305,11 @@ On the RTX 5060 Laptop, CUDA FP16 scored 19 segments in 27.783 s
 (median of three) versus 322.310 s for one CPU FP32 trial. Generated tokens
 matched exactly. The same score vector still occurred 13 times. Semantic
 quality remains unverified and production settings are unchanged.
+
+### Offline NVENC experiment (10H.3)
+
+[Setup and manual review](docs/adaptive_understanding_v1.md#10h3-offline-h264-export-benchmark)
+for `python -B encoding_benchmark.py --name encoding_benchmark_repeat`.
+On one RTX 5060 Laptop recording, P4 cut FFmpeg wall time by 75% for a
+portrait Short and 78% for long-form, with files 83% and 95% larger.
+Production remains libx264 fast CRF 18.

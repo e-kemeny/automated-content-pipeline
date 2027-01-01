@@ -1221,3 +1221,78 @@ responses cannot establish identical internal logits or semantic accuracy.
 Use CUDA FP16 batch one for further experiments on this hardware. Larger
 batches, RTX 4090 results and independent judgments remain open. One edited
 video and one CPU timing limit generalization. No production activation.
+
+### 10H.3 Offline H.264 export benchmark
+
+Run from the repository root in PowerShell. On the RTX 4090 desktop copy
+the identical videos/my_recording.mp4 and output/shared_analysis_v1.json.
+Use the original Python environment, FFmpeg and FFprobe on PATH (laptop
+Gyan 9.0 full), NVIDIA driver and nvidia-smi. No ML environment needed.
+Check for libx264, h264_nvenc with P4/P6, SSIM and PSNR. VMAF is optional.
+Use a fresh name and allow several GB of disk space.
+
+```powershell
+nvidia-smi
+ffmpeg -hide_banner -encoders | Select-String 'libx264|h264_nvenc'
+ffmpeg -hide_banner -h encoder=h264_nvenc
+python -B encoding_benchmark.py --name encoding_benchmark_desktop
+```
+
+Laptop command: `python -B encoding_benchmark.py`. The default report
+output/encoding_benchmark_10h3.json records the source and plans, exact FFmpeg
+commands, diagnostics, trial order (rotate x264, P4, P6 left each round),
+probe data and telemetry triples (device MiB, encoder %, watts).
+The trial directory is exclusive. For manual comparison open
+`output/encoding_benchmark_10h3/trials/` and compare portrait_x264_1.mp4
+with portrait_p4_1.mp4 and portrait_p6_1.mp4 at native size. Repeat with
+longform_*.mp4. Inspect fast pans, text edges and lip-sync around the
+74 s join. No human playback judgment or publishing-platform validation.
+
+Reuse the existing source checks and plans. Encoder commands mirror the
+inline exporters with no overwrite and extra diagnostics. No hardware
+decode or GPU filtering. Five-second portrait warm-up per configuration,
+then three full trials each. Portrait uses the first 30–45 s window and
+production center crop (1080×1920, 44.1 kHz). Landscape uses 25–99 and
+131–185 s (1920×1080, CFR, PCM stereo 48 kHz MKVs, concat with video copy).
+Both are 60 fps yuv420p, stereo AAC 192k and fast-start MP4. Compare
+libx264 fast CRF 18 with h264_nvenc P4 and P6, HQ tune, VBR CQ 19,
+-b:v 0. CRF and CQ are distinct controls. Times sum complete FFmpeg processes
+including concat, excluding probes, quality analysis and Python orchestration.
+FPS divides decoded frames by wall seconds. Real-time multiple divides
+output duration by wall seconds. No isolated encoder timings.
+
+Full FFprobe frame reads check decoded counts, monotonic 60 Hz presentation
+and accumulated audio sample times within 2 ms. Stream starts must be within
+25 ms of zero, durations and A/V differences within 50 ms. Compare against
+source seeks with the same crop or concatenated intervals on a common
+60 Hz frame grid. Use all frames for SSIM/PSNR and every fifth for VMAF.
+Reuse metrics only for identical compressed video SHA-256 within a workload.
+Device samples include all processes and can miss peaks. No CPU utilization
+estimate. Timings are local measurements with possible background load.
+
+#### RTX 5060 Laptop results
+
+Driver 621.47, 8151 MiB, AC, 88 W cap at benchmark start. FFmpeg identified
+h264_nvenc on the encoded streams. Peak sampled dedicated encoder utilization
+was 100%, device usage 289 MiB and power 33.93 W across NVENC trials.
+One five-second smoke clip and all three warm-ups passed. The 18 timed MP4s
+decoded as H.264 High 4.2, yuv420p with stereo AAC and fast-start.
+Portrait had 900 frames and matched 15 s streams. Landscape had 7680 frames,
+127.999 s video and 128 s audio. Maximum measured video grid drift was
+0.34 ms or less. Each configuration repeated the same video payload three times.
+
+| Workload | Encoder | Median s (range) | Speedup | File MB | Video Mbps | SSIM | PSNR dB | VMAF |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Portrait | x264 | 8.934 (8.744–8.955) | 1x | 25.26 | 13.26 | .993785 | 47.77 | 99.56 |
+| Portrait | P4 | 2.198 (2.180–2.322) | 4.06x | 46.10 | 24.37 | .996454 | 51.98 | 99.91 |
+| Portrait | P6 | 3.664 (3.662–3.694) | 2.44x | 49.02 | 25.93 | .996695 | 52.32 | 99.91 |
+| Landscape | x264 | 70.533 (70.317–70.603) | 1x | 217.90 | 13.41 | .993356 | 46.69 | 99.23 |
+| Landscape | P4 | 15.776 (15.699–15.833) | 4.47x | 424.41 | 26.31 | .995980 | 50.89 | 99.66 |
+| Landscape | P6 | 28.659 (28.480–29.504) | 2.46x | 435.71 | 27.02 | .996163 | 51.12 | 99.67 |
+
+P4 is the experimental speed choice. P6 gained at most 0.34 dB PSNR over
+P4 at higher size and runtime. P4 files grew 82.5% and 94.8% versus x264.
+These are different operating points on one edited recording. Neither
+perceptual equivalence nor equal-quality speedup was established. The first
+run stores its recommendation alongside the report in
+`encoding_benchmark_10h3/recommendation.json`. Future runs include it inline.
